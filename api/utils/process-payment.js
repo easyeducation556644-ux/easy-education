@@ -123,8 +123,11 @@ export async function processPaymentAndEnrollUser(paymentData) {
     discount,
     couponCode,
     finalAmount,
-    currency
+    currency,
+    grantedBy
   } = paymentData;
+  // Set only for manual admin grants; filled from the verified admin token by the API handler.
+  const grantInfo = grantedBy && grantedBy.uid ? grantedBy : null;
 
   try {
     const existingPaymentQuery = await db
@@ -161,7 +164,12 @@ export async function processPaymentAndEnrollUser(paymentData) {
       submittedAt: FieldValue.serverTimestamp(),
       approvedAt: FieldValue.serverTimestamp(),
       paymentGateway: paymentData.paymentGateway || 'ZiniPay',
-      currency: currency || 'BDT'
+      currency: currency || 'BDT',
+      ...(grantInfo ? {
+        grantedBy: grantInfo,
+        approvedBy: grantInfo.name || grantInfo.email || 'Admin',
+        approvedById: grantInfo.uid,
+      } : {})
     };
 
     const isEkmivo = paymentData.paymentGateway === 'Ekmivo';
@@ -411,10 +419,19 @@ export async function processPaymentAndEnrollUser(paymentData) {
           const sanitizedUserName = (userName || userEmail || 'User').substring(0, 100);
           const sanitizedCoursesText = coursesText.substring(0, 200);
           
+          const grantLabel = grantInfo ? (grantInfo.name || grantInfo.email || 'Admin') : '';
           await db.collection('notifications').add({
             type: 'enrollment',
-            title: isFree ? 'New Free Enrollment' : 'New Course Enrollment',
-            message: `${sanitizedUserName} enrolled in ${sanitizedCoursesText}${isFree ? ' (Free)' : ` for ৳${finalAmount}`}`,
+            title: grantInfo ? 'Manual Access Granted' : isFree ? 'New Free Enrollment' : 'New Course Enrollment',
+            message: grantInfo
+              ? `${grantLabel} gave ${sanitizedUserName} access to ${sanitizedCoursesText}`
+              : `${sanitizedUserName} enrolled in ${sanitizedCoursesText}${isFree ? ' (Free)' : ` for ৳${finalAmount}`}`,
+            ...(grantInfo ? {
+              grantedBy: grantInfo,
+              adminId: grantInfo.uid,
+              adminName: grantInfo.name,
+              adminEmail: grantInfo.email,
+            } : {}),
             userId: userId || 'unknown',
             userName: sanitizedUserName,
             userEmail: (userEmail || 'unknown').substring(0, 100),

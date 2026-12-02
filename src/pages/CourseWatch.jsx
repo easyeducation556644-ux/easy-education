@@ -44,6 +44,7 @@ import {
 } from "../lib/offlineVideos"
 import { queueOfflineDownload } from "../lib/offlineDownloadManager"
 import { hasNativeDownloader, nativeRequest } from "../lib/nativeAndroid"
+import { classFolderId, courseUsesFolders, getCourseFolders } from "../lib/classFolders"
 
 const RUMBLE_URL_PATTERN = /https?:\/\/(?:www\.)?rumble\.com\//i
 const YOUTUBE_URL_PATTERN = /https?:\/\/(?:(?:www|m)\.)?(?:youtube\.com|youtu\.be)\//i
@@ -298,8 +299,11 @@ export default function CourseWatch() {
   }
 
   // Classes placed in a folder step through that folder only; older classes keep the course-wide order.
-  const sequence = typeof currentClass?.folderId === "string" && currentClass.folderId
-    ? classes.filter((item) => item.folderId === currentClass.folderId && Boolean(item.isArchived) === Boolean(currentClass.isArchived))
+  // Folder courses step through the classes of the same folder; other courses keep the old order.
+  const watchFolders = courseUsesFolders(course) ? getCourseFolders(course) : null
+  const currentFolder = watchFolders && currentClass && !currentClass.isArchived ? classFolderId(currentClass, watchFolders) : ""
+  const sequence = currentFolder
+    ? classes.filter((item) => !item.isArchived && classFolderId(item, watchFolders) === currentFolder)
     : classes
 
   const handlePreviousVideo = () => {

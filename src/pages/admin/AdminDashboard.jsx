@@ -14,14 +14,12 @@ import {
   Settings,
   Grid,
   GraduationCap,
-  BookMarked,
   Menu,
   X,
   FileQuestion,
   Send,
   Bell,
-  Ban,
-  AlertTriangle,
+  FolderTree,
   MessageSquare,
   ShieldCheck,
   ShieldAlert,
@@ -40,6 +38,7 @@ import ManageTrials from "./ManageTrials"
 import ManageUdvash from "./ManageUdvash"
 import ManageCourses from "./ManageCourses"
 import ManageClasses from "./ManageClasses"
+import FolderPresets from "./FolderPresets"
 import ManageClassGroups from "./ManageClassGroups"
 import ManageAnnouncements from "./ManageAnnouncements"
 import ManageCoupons from "./ManageCoupons"
@@ -48,16 +47,12 @@ import WebsiteSettings from "./WebsiteSettings"
 import Rankings from "./Rankings"
 import ManageCategories from "./ManageCategories"
 import ManageTeachers from "./ManageTeachers"
-import ManageSubjects from "./ManageSubjects"
-import ManageChapters from "./ManageChapters"
 import ManageExams from "./ManageExams"
 import ManageExamQuestions from "./ManageExamQuestions"
 import ViewExamSubmissions from "./ViewExamSubmissions"
 import ViewExamResults from "./ViewExamResults"
 import ManageTelegramSubmissions from "./ManageTelegramSubmissions"
 import Notifications from "./Notifications"
-import BannedNotifications from "./BannedNotifications"
-import BanManagement from "./BanManagement"
 import ClassComments from "./ClassComments"
 import ManageAdministration from "./ManageAdministration"
 import ManageSecurityEvents from "./ManageSecurityEvents"
@@ -77,13 +72,9 @@ const ICON_BY_PERMISSION = {
   [ADMIN_PERMISSION_KEYS.ADMINISTRATION]: ShieldCheck,
   [ADMIN_PERMISSION_KEYS.SECURITY_EVENTS]: ShieldAlert,
   [ADMIN_PERMISSION_KEYS.NOTIFICATIONS]: Bell,
-  [ADMIN_PERMISSION_KEYS.BAN_ALERTS]: AlertTriangle,
-  [ADMIN_PERMISSION_KEYS.BAN_MANAGEMENT]: Ban,
   [ADMIN_PERMISSION_KEYS.USERS]: Users,
   [ADMIN_PERMISSION_KEYS.CATEGORIES]: Grid,
   [ADMIN_PERMISSION_KEYS.COURSES]: BookOpen,
-  [ADMIN_PERMISSION_KEYS.SUBJECTS]: BookMarked,
-  [ADMIN_PERMISSION_KEYS.CHAPTERS]: BookMarked,
   [ADMIN_PERMISSION_KEYS.CLASSES]: Video,
   [ADMIN_PERMISSION_KEYS.CLASS_COMMENTS]: MessageSquare,
   [ADMIN_PERMISSION_KEYS.EXAMS]: FileQuestion,
@@ -119,10 +110,8 @@ export default function AdminDashboard() {
   const fullAdmin = isFullAdmin(userProfile)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
-  const [unreadBanCount, setUnreadBanCount] = useState(0)
 
   const canReadNotifications = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.NOTIFICATIONS)
-  const canReadBanAlerts = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.BAN_ALERTS)
   const canManageClasses = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.CLASSES)
 
   useEffect(() => {
@@ -133,15 +122,6 @@ export default function AdminDashboard() {
     const notificationsQuery = query(collection(db, "notifications"), where("isRead", "==", false))
     return onSnapshot(notificationsQuery, (snapshot) => setUnreadCount(snapshot.size))
   }, [canReadNotifications])
-
-  useEffect(() => {
-    if (!canReadBanAlerts) {
-      setUnreadBanCount(0)
-      return
-    }
-    const banNotificationsQuery = query(collection(db, "banNotifications"), where("isRead", "==", false))
-    return onSnapshot(banNotificationsQuery, (snapshot) => setUnreadBanCount(snapshot.size))
-  }, [canReadBanAlerts])
 
   const navItems = [
     ...ADMIN_PAGE_CATALOG.map((page) => ({
@@ -156,6 +136,14 @@ export default function AdminDashboard() {
       path: "/admin/class-groups",
       description: "Create Foundation/Special class cards and place classes inside them.",
       icon: Layers3,
+    }] : []),
+    ...(canManageClasses ? [{
+      id: "__folder-presets",
+      label: "Folder Presets",
+      name: "Folder Presets",
+      path: "/admin/folder-presets",
+      description: "Saved folder trees (e.g. Physics → Chapter 1) to add to a course in one click.",
+      icon: FolderTree,
     }] : []),
     ...(fullAdmin ? [{
       id: "__udvash",
@@ -173,7 +161,7 @@ export default function AdminDashboard() {
 
   const visibleNavItems = navItems.filter((item) => {
     if (item.id === "__trials") return fullAdmin
-    if (item.id === "__class-groups") return canManageClasses
+    if (item.id === "__class-groups" || item.id === "__folder-presets") return canManageClasses
     return item.fullAdminOnly ? fullAdmin : hasAdminPermission(userProfile, item.id)
   })
   const currentPage =
@@ -198,7 +186,6 @@ export default function AdminDashboard() {
         <Icon className={mobile ? "w-5 h-5 flex-shrink-0" : "w-4 h-4 flex-shrink-0"} />
         <span className={mobile ? "font-medium" : ""}>{item.name}</span>
         {item.id === ADMIN_PERMISSION_KEYS.NOTIFICATIONS && <NotificationBadge count={unreadCount} />}
-        {item.id === ADMIN_PERMISSION_KEYS.BAN_ALERTS && <NotificationBadge count={unreadBanCount} pulse />}
       </Link>
     )
   }
@@ -238,16 +225,13 @@ export default function AdminDashboard() {
               <Route path="administration" element={<AdminRoute fullOnly><ManageAdministration /></AdminRoute>} />
               <Route path="security-events" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.SECURITY_EVENTS}><ManageSecurityEvents /></AdminRoute>} />
               <Route path="notifications" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.NOTIFICATIONS}><Notifications /></AdminRoute>} />
-              <Route path="ban-notifications" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.BAN_ALERTS}><BannedNotifications /></AdminRoute>} />
-              <Route path="ban-management" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.BAN_MANAGEMENT}><BanManagement /></AdminRoute>} />
               <Route path="users" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.USERS}><ManageUsers /></AdminRoute>} />
               <Route path="udvash" element={<AdminRoute fullOnly><ManageUdvash /></AdminRoute>} />
               <Route path="trials" element={<AdminRoute fullOnly><ManageTrials /></AdminRoute>} />
               <Route path="categories" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CATEGORIES}><ManageCategories /></AdminRoute>} />
               <Route path="courses" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.COURSES}><ManageCourses /></AdminRoute>} />
-              <Route path="subjects" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.SUBJECTS}><ManageSubjects /></AdminRoute>} />
-              <Route path="chapters" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CHAPTERS}><ManageChapters /></AdminRoute>} />
               <Route path="classes" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASSES}><ManageClasses /></AdminRoute>} />
+              <Route path="folder-presets" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASSES}><FolderPresets /></AdminRoute>} />
               <Route path="class-groups" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASSES}><ManageClassGroups /></AdminRoute>} />
               <Route path="class-comments" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASS_COMMENTS}><ClassComments /></AdminRoute>} />
               <Route path="exams" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.EXAMS}><ManageExams /></AdminRoute>} />

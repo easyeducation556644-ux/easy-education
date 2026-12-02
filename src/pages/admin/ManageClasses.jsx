@@ -38,9 +38,25 @@ import {
   folderPath,
   folderPathLabel,
   getCourseFolders,
+  storedFolderId,
   setCourseLayout,
   updateFolder,
+  applyFolderTree,
+  countTreeFolders,
+  loadFolderPresets,
 } from "../../lib/classFolders"
+
+const presetPreviewLines = (tree) => {
+  const lines = []
+  const walk = (nodes, depth) => {
+    for (const node of nodes || []) {
+      lines.push({ depth, title: node.title })
+      walk(node.children, depth + 1)
+    }
+  }
+  walk(tree, 0)
+  return lines
+}
 
 const emptyForm = {
   title: "",
@@ -71,6 +87,7 @@ const emptyFolderForm = {
   imageType: "link",
   imageLink: "",
   imageFile: null,
+  presetId: "",
 }
 
 const isArchivedClass = (item) => {
@@ -121,6 +138,7 @@ export default function ManageClasses() {
   const [currentFolderId, setCurrentFolderId] = useState(ROOT_FOLDER_ID)
   const [folderForm, setFolderForm] = useState(emptyFolderForm)
   const [folderSaving, setFolderSaving] = useState(false)
+  const [folderPresets, setFolderPresets] = useState(null)
   const [selectedClassIds, setSelectedClassIds] = useState([])
   const [moveTargetFolderId, setMoveTargetFolderId] = useState(ROOT_FOLDER_ID)
   const [moving, setMoving] = useState(false)
@@ -292,7 +310,7 @@ export default function ManageClasses() {
         teacherImageType: classItem.teacherImageURL?.startsWith("http") ? "link" : "upload",
         teacherImageLink: classItem.teacherImageURL || "",
         resourceLinks: Array.isArray(classItem.resourceLinks) ? classItem.resourceLinks : [],
-        folderId: classFolderId(classItem),
+        folderId: classFolderId(classItem, getCourseFolders(selectedCourseData)),
       })
       setVideoType(
         classItem.youtubeLink ? "youtube"
@@ -360,7 +378,7 @@ export default function ManageClasses() {
         resourceLinks: Array.isArray(formData.resourceLinks)
           ? formData.resourceLinks.filter((item) => item?.label?.trim() && item?.url?.trim())
           : [],
-        folderId: formData.folderId || ROOT_FOLDER_ID,
+        folderId: storedFolderId(formData.folderId),
         updatedAt: serverTimestamp(),
       }
 
@@ -539,7 +557,7 @@ export default function ManageClasses() {
 
 
   // ===== Folder browser =====
-  const courseFolders = getCourseFolders(selectedCourseData)
+  const courseFolders = useMemo(() => getCourseFolders(selectedCourseData), [selectedCourseData])
   const usesFolders = courseUsesFolders(selectedCourseData)
   const currentFolder = courseFolders.find((folder) => folder.id === currentFolderId) || null
   const breadcrumb = folderPath(courseFolders, currentFolderId)
@@ -559,17 +577,17 @@ export default function ManageClasses() {
       const inside = descendantFolderIds(courseFolders, folder.id)
       stats.set(folder.id, {
         folders: courseFolders.filter((item) => item.parentId === folder.id).length,
-        classes: allCourseClasses.filter((item) => !isArchivedClass(item) && inside.has(classFolderId(item))).length,
+        classes: allCourseClasses.filter((item) => !isArchivedClass(item) && inside.has(classFolderId(item, courseFolders))).length,
       })
     }
     return stats
-  }, [selectedCourseData, allCourseClasses])
+  }, [courseFolders, allCourseClasses])
 
   const folderClasses = useMemo(() => (
     showArchivedClasses
       ? filteredClasses
-      : filteredClasses.filter((item) => classFolderId(item) === currentFolderId)
-  ), [filteredClasses, showArchivedClasses, currentFolderId])
+      : filteredClasses.filter((item) => classFolderId(item, courseFolders) === currentFolderId)
+  ), [filteredClasses, showArchivedClasses, currentFolderId, courseFolders])
 
   const replaceCourse = (updatedCourse) => {
     setCourses((current) => current.map((course) => course.id === updatedCourse.id ? { ...course, ...updatedCourse } : course))
@@ -585,13 +603,48 @@ export default function ManageClasses() {
       imageType: "link",
       imageLink: folder?.imageUrl || "",
     })
+    if (!folder) {
+      loadFolderPresets()
+        .then(setFolderPresets)
+        .catch((error) => {
+          console.error("Could not load folder presets:", error)
+          setFolderPresets([])
+        })
+    }
   }
 
   const closeFolderForm = () => setFolderForm(emptyFolderForm)
 
+  const selectedFolderPreset = !folderForm.folder && folderForm.presetId
+    ? (folderPresets || []).find((item) => item.id === folderForm.presetId) || null
+    : null
+
   const handleFolderSubmit = async (event) => {
     event.preventDefault()
     if (!selectedCourse || folderSaving) return
+    const preset = !folderForm.folder && folderForm.presetId
+      ? (folderPresets || []).find((item) => item.id === folderForm.presetId)
+      : null
+    if (preset) {
+      setFolderSaving(true)
+      try {
+        const { course, result } = await applyFolderTree(selectedCourse, currentFolderId, preset.tree)
+        replaceCourse(course)
+        toast({
+          title: "Preset added",
+          description: result.created
+            ? `${preset.name}: ${result.created} folder(s) created`
+            : `${preset.name}: all folders already existed`,
+        })
+        closeFolderForm()
+      } catch (error) {
+        console.error("Error applying preset:", error)
+        toast({ variant: "error", title: "Preset not added", description: error.message || "Please try again." })
+      } finally {
+        setFolderSaving(false)
+      }
+      return
+    }
     if (!folderForm.title.trim()) {
       toast({ variant: "error", title: "Name required", description: "Give the folder a name." })
       return
@@ -670,7 +723,7 @@ export default function ManageClasses() {
     setMoving(true)
     try {
       for (const classId of selectedClassIds) {
-        await updateDoc(doc(db, "classes", classId), { folderId: moveTargetFolderId, updatedAt: serverTimestamp() })
+        await updateDoc(doc(db, "classes", classId), { folderId: storedFolderId(moveTargetFolderId), updatedAt: serverTimestamp() })
       }
       toast({
         title: "Classes moved",
@@ -767,7 +820,7 @@ export default function ManageClasses() {
           subject: arrayValue(copy.subject).filter((value) => value !== "archive"),
           chapter: arrayValue(copy.chapter).filter((value) => value !== "archive"),
           courseId: selectedCourse,
-          folderId: currentFolderId,
+          folderId: storedFolderId(currentFolderId),
           isArchived: false,
           importedFrom: { courseId: source.courseId || "", classId: source.id },
           order: nextOrder,
@@ -1021,6 +1074,34 @@ export default function ManageClasses() {
             {!folderForm.folder && (
               <p className="text-xs text-muted-foreground">Inside: <span className="font-medium text-foreground">{currentFolder ? folderPathLabel(courseFolders, currentFolderId) : selectedCourseData?.title}</span></p>
             )}
+            {!folderForm.folder && (
+              <label className="block">
+                <span className="block text-sm font-medium mb-1.5">Preset</span>
+                <select
+                  value={folderForm.presetId}
+                  onChange={(event) => setFolderForm((form) => ({ ...form, presetId: event.target.value }))}
+                  className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="">No preset — single folder</option>
+                  {(folderPresets || []).map((preset) => (
+                    <option key={preset.id} value={preset.id}>{preset.name} ({countTreeFolders(preset.tree)} folders)</option>
+                  ))}
+                </select>
+                {folderPresets === null && <span className="block text-xs text-muted-foreground mt-1">Loading presets…</span>}
+                {folderPresets?.length === 0 && <span className="block text-xs text-muted-foreground mt-1">No presets yet. Create them in Admin → Folder Presets.</span>}
+              </label>
+            )}
+            {selectedFolderPreset ? (
+              <div className="border border-border rounded-lg p-3 bg-muted/30 max-h-56 overflow-y-auto">
+                <p className="text-xs font-medium mb-2">These folders will be created here:</p>
+                {presetPreviewLines(selectedFolderPreset.tree).map((line, index) => (
+                  <div key={index} className="text-sm flex items-center gap-1.5" style={{ paddingLeft: line.depth * 16 }}>
+                    <Folder className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+                    <span className="truncate">{line.title}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (<>
             <label className="block">
               <span className="block text-sm font-medium mb-1.5">Folder name</span>
               <input autoFocus value={folderForm.title} onChange={(event) => setFolderForm((form) => ({ ...form, title: event.target.value }))} placeholder="e.g. Physics or Chapter 1" className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary" />
@@ -1029,9 +1110,10 @@ export default function ManageClasses() {
               <TextField label="Order (smaller shows first)" type="number" value={folderForm.order} onChange={(value) => setFolderForm((form) => ({ ...form, order: value }))} />
             )}
             <ImageField label="Folder image (optional)" type={folderForm.imageType} link={folderForm.imageLink} onType={(value) => setFolderForm((form) => ({ ...form, imageType: value }))} onLink={(value) => setFolderForm((form) => ({ ...form, imageLink: value }))} onFile={(file) => setFolderForm((form) => ({ ...form, imageFile: file }))} />
+            </>)}
             <div className="flex gap-3 pt-2">
               <button type="button" onClick={closeFolderForm} className="flex-1 py-2 bg-muted rounded-lg">Cancel</button>
-              <button type="submit" disabled={folderSaving || !folderForm.title.trim()} className="flex-1 py-2 bg-primary text-primary-foreground rounded-lg disabled:opacity-50">{folderSaving ? "Saving..." : folderForm.folder ? "Save" : "Create & open"}</button>
+              <button type="submit" disabled={folderSaving || (!selectedFolderPreset && !folderForm.title.trim())} className="flex-1 py-2 bg-primary text-primary-foreground rounded-lg disabled:opacity-50">{folderSaving ? "Saving..." : folderForm.folder ? "Save" : selectedFolderPreset ? "Create folders" : "Create & open"}</button>
             </div>
           </form>
         </div>

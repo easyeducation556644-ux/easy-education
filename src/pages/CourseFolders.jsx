@@ -133,14 +133,14 @@ export default function CourseFolders() {
     const counts = new Map()
     for (const folder of folders) {
       const inside = descendantFolderIds(folders, folder.id)
-      counts.set(folder.id, liveClasses.filter((cls) => inside.has(classFolderId(cls))).length)
+      counts.set(folder.id, liveClasses.filter((cls) => inside.has(classFolderId(cls, folders))).length)
     }
     return counts
   }, [folders, liveClasses])
 
   const shownFolders = childFolders(folders, folderId).filter((folder) => isAdmin || (folderCounts.get(folder.id) || 0) > 0)
   const shownClasses = liveClasses.filter((cls) => {
-    const id = classFolderId(cls)
+    const id = classFolderId(cls, folders)
     // Classes pointing at a folder that was removed fall back to the course root.
     if (!folderId) return id === ROOT_FOLDER_ID || !findFolder(folders, id)
     return id === folderId

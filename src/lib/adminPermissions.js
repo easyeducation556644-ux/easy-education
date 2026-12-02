@@ -108,8 +108,6 @@ export const ADMIN_PAGE_CATALOG = [
   },
   { id: ADMIN_PERMISSION_KEYS.SECURITY_EVENTS, label: "Security Events", path: "/admin/security-events", description: "Security-event history." },
   { id: ADMIN_PERMISSION_KEYS.NOTIFICATIONS, label: "Notifications", path: "/admin/notifications", description: "Admin notifications." },
-  { id: ADMIN_PERMISSION_KEYS.BAN_ALERTS, label: "Ban Alerts", path: "/admin/ban-notifications", description: "Automatic ban alerts." },
-  { id: ADMIN_PERMISSION_KEYS.BAN_MANAGEMENT, label: "Ban Info", path: "/admin/ban-management", description: "Ban-management records." },
   {
     id: ADMIN_PERMISSION_KEYS.USERS,
     label: "Users",
@@ -119,20 +117,6 @@ export const ADMIN_PAGE_CATALOG = [
   },
   { id: ADMIN_PERMISSION_KEYS.CATEGORIES, label: "Categories", path: "/admin/categories", description: "Manage course categories." },
   { id: ADMIN_PERMISSION_KEYS.COURSES, label: "Courses", path: "/admin/courses", description: "Manage course catalogue." },
-  {
-    id: ADMIN_PERMISSION_KEYS.SUBJECTS,
-    label: "Subjects",
-    path: "/admin/subjects",
-    description: "Manage subjects in selected courses.",
-    courseScoped: true,
-  },
-  {
-    id: ADMIN_PERMISSION_KEYS.CHAPTERS,
-    label: "Chapters",
-    path: "/admin/chapters",
-    description: "Manage chapters in selected courses.",
-    courseScoped: true,
-  },
   {
     id: ADMIN_PERMISSION_KEYS.CLASSES,
     label: "Classes & PDF",

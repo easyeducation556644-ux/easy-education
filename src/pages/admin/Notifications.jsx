@@ -43,6 +43,25 @@ export default function Notifications() {
     }
   }
 
+  // Manual grants: the admin is stored on the notification itself (new) or on the
+  // matching "admin_course_grant" notification with the same transaction id (older ones).
+  const grantersByTransaction = new Map(
+    notifications
+      .filter((item) => item.type === "admin_course_grant" && item.transactionId)
+      .map((item) => [item.transactionId, { name: item.adminName, email: item.adminEmail }]),
+  )
+
+  const grantedByFor = (notification) => {
+    if (notification.grantedBy?.uid || notification.grantedBy?.name || notification.grantedBy?.email) return notification.grantedBy
+    if (notification.type === "admin_course_grant" || notification.adminName || notification.adminEmail) {
+      if (notification.adminName || notification.adminEmail) return { name: notification.adminName, email: notification.adminEmail }
+    }
+    if (String(notification.transactionId || "").startsWith("MANUAL_")) {
+      return grantersByTransaction.get(notification.transactionId) || { name: "Admin (manual grant)", email: "" }
+    }
+    return null
+  }
+
   const markAsRead = async (notificationId) => {
     try {
       await updateDoc(doc(db, "notifications", notificationId), {
@@ -247,24 +266,23 @@ export default function Notifications() {
                       )}
                     </div>
 
-                    {(notification.approvedBy || notification.rejectedBy || notification.adminName) && (
-                      <div className={`p-2 rounded-lg mb-3 text-xs ${
-                        notification.approvedBy || notification.adminName
-                          ? "bg-green-500/10 text-green-600" 
-                          : "bg-red-500/10 text-red-600"
-                      }`}>
-                        <p className="font-semibold">
-                          {notification.approvedBy 
-                            ? `✅ Payment approved by: ${notification.approvedBy}`
-                            : notification.rejectedBy
-                              ? `❌ Payment rejected by: ${notification.rejectedBy}`
-                              : notification.adminName
-                                ? `👨‍💼 Course access granted by: ${notification.adminName} (${notification.adminEmail || ''})`
-                                : ''
-                          }
-                        </p>
-                      </div>
-                    )}
+                    {(() => {
+                      const granter = grantedByFor(notification)
+                      if (notification.rejectedBy && !granter) {
+                        return <div className="p-2 rounded-lg mb-3 text-xs bg-red-500/10 text-red-600"><p className="font-semibold">❌ Payment rejected by: {notification.rejectedBy}</p></div>
+                      }
+                      if (granter) {
+                        return (
+                          <div className="p-2 rounded-lg mb-3 text-xs bg-green-500/10 text-green-600">
+                            <p className="font-semibold">👨‍💼 Access given by: {granter.name || "Admin"}{granter.email ? ` (${granter.email})` : ""}</p>
+                          </div>
+                        )
+                      }
+                      if (notification.approvedBy) {
+                        return <div className="p-2 rounded-lg mb-3 text-xs bg-green-500/10 text-green-600"><p className="font-semibold">✅ Payment approved by: {notification.approvedBy}</p></div>
+                      }
+                      return null
+                    })()}
 
                     <div className="flex flex-wrap gap-2">
                       {notification.link && (

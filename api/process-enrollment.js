@@ -33,8 +33,9 @@ function isManualAdminGrant({ couponCode, paymentMethod }) {
   return couponCode === 'MANUAL_ADMIN_GRANT' || paymentMethod === 'Manual Grant by Admin';
 }
 
+// Returns who is granting, taken from the verified Firebase token, never from the request body.
 async function authorizeManualAdminGrant(req, requestCourses) {
-  const { userProfile } = await requireAuthenticatedUser(req);
+  const { userProfile, decodedToken } = await requireAuthenticatedUser(req);
   if (!profileHasUserAction(userProfile, 'grantCourseAccess')) {
     const error = new Error('You do not have permission to grant course access');
     error.statusCode = 403;
@@ -54,6 +55,12 @@ async function authorizeManualAdminGrant(req, requestCourses) {
       throw error;
     }
   }
+
+  return {
+    uid: decodedToken?.uid || '',
+    name: String(userProfile?.name || userProfile?.displayName || decodedToken?.name || '').substring(0, 100),
+    email: String(userProfile?.email || decodedToken?.email || '').substring(0, 100),
+  };
 }
 
 export default async function handler(req, res) {
@@ -84,8 +91,9 @@ export default async function handler(req, res) {
   if (skipPaymentVerification && finalAmount === 0) {
     try {
       let freeCart = null;
+      let grantedBy = null;
       if (isManualAdminGrant({ couponCode, paymentMethod })) {
-        await authorizeManualAdminGrant(req, requestCourses || []);
+        grantedBy = await authorizeManualAdminGrant(req, requestCourses || []);
       } else {
         freeCart = await validateFreeOrder(req);
       }
@@ -106,6 +114,7 @@ export default async function handler(req, res) {
         couponCode: couponCode || '',
         finalAmount: 0,
         currency: 'BDT',
+        grantedBy,
       });
 
       if (result.success) {
