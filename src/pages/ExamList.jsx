@@ -127,7 +127,7 @@ export default function ExamList() {
 
   if (!hasAccess && !isAdmin) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4 bg-background">
+      <div data-course-access-denied="true" className="min-h-screen flex items-center justify-center px-4 bg-background">
         <div className="max-w-md w-full text-center">
           <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-6">
             <Lock className="w-8 h-8 text-foreground" />

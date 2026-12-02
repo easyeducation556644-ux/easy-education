@@ -63,7 +63,9 @@ export default function CourseFolders() {
   }, [actualCourseId, isAdmin])
 
   const fetchCourseData = async () => {
-    setLoading(true)
+    // Keep the page on screen when only the signed-in profile changes; show the loader
+    // only for the first load or a different course.
+    if (!course || (course.id !== courseId && course.slug !== courseId)) setLoading(true)
     setCourseNotFound(false)
     try {
       let courseData = null
@@ -175,7 +177,7 @@ export default function CourseFolders() {
 
   if (!hasAccess && !isAdmin) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4">
+      <div data-course-access-denied="true" className="min-h-screen flex items-center justify-center px-4">
         <div className="max-w-md w-full bg-card border border-border rounded-xl p-8 text-center">
           <div className="w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-6"><Lock className="w-10 h-10 text-red-500" /></div>
           <h2 className="text-2xl font-bold mb-3">Access Restricted</h2>
@@ -221,7 +223,7 @@ export default function CourseFolders() {
         ) : (
           <>
             {(shownFolders.length > 0 || (!folderId && archivedCount > 0)) && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-8">
                 {shownFolders.map((folder, index) => {
                   const count = folderCounts.get(folder.id) || 0
                   const hasImage = folder.imageUrl && !imageErrors[`folder:${folder.id}`]
@@ -234,15 +236,15 @@ export default function CourseFolders() {
                       onClick={() => openFolder(folder.id)}
                       className="group h-full flex flex-col justify-start items-stretch bg-card border border-border rounded-xl overflow-hidden text-left hover:border-primary/50 hover:shadow-lg transition-all"
                     >
-                      <div className="w-full aspect-[4/3] bg-primary/10 flex items-center justify-center overflow-hidden">
+                      <div className="w-full aspect-video bg-primary/10 flex items-center justify-center overflow-hidden">
                         {hasImage ? (
                           <img src={folder.imageUrl} alt={folder.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" loading="lazy" onError={() => setImageErrors((current) => ({ ...current, [`folder:${folder.id}`]: true }))} />
                         ) : (
-                          <Folder className="w-14 h-14 text-primary fill-primary/20" />
+                          <Folder className="w-16 h-16 text-primary fill-primary/20" />
                         )}
                       </div>
-                      <div className="p-3 sm:p-4">
-                        <h3 className="font-bold text-sm sm:text-base line-clamp-2 group-hover:text-primary">{folder.title}</h3>
+                      <div className="p-4 sm:p-5">
+                        <h3 className="text-lg font-bold line-clamp-2 group-hover:text-primary">{folder.title}</h3>
                         <p className="text-xs text-muted-foreground mt-1">{count} class{count === 1 ? "" : "es"}</p>
                       </div>
                     </motion.button>
@@ -255,9 +257,9 @@ export default function CourseFolders() {
                     onClick={() => navigate(`/course/${courseId}/subjects/archive/chapters`)}
                     className="group h-full flex flex-col justify-start items-stretch bg-card border border-border rounded-xl overflow-hidden text-left hover:border-primary/50 hover:shadow-lg transition-all"
                   >
-                    <div className="w-full aspect-[4/3] bg-orange-500/10 flex items-center justify-center"><Archive className="w-14 h-14 text-orange-500" /></div>
-                    <div className="p-3 sm:p-4">
-                      <h3 className="font-bold text-sm sm:text-base group-hover:text-primary">Archive</h3>
+                    <div className="w-full aspect-video bg-orange-500/10 flex items-center justify-center"><Archive className="w-14 h-14 text-orange-500" /></div>
+                    <div className="p-4 sm:p-5">
+                      <h3 className="text-lg font-bold group-hover:text-primary">Archive</h3>
                       <p className="text-xs text-muted-foreground mt-1">{archivedCount} class{archivedCount === 1 ? "" : "es"}</p>
                     </div>
                   </motion.button>
@@ -266,7 +268,7 @@ export default function CourseFolders() {
             )}
 
             {shownClasses.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                 {shownClasses.map((cls, index) => (
                   <motion.button
                     key={cls.id}
@@ -276,7 +278,7 @@ export default function CourseFolders() {
                     onClick={() => navigate(`/course/${courseId}/watch/${cls.id}`)}
                     className="group relative bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 hover:shadow-lg transition-all text-left flex flex-col"
                   >
-                    <div className="relative w-full h-48 overflow-hidden bg-muted flex-shrink-0">
+                    <div className="relative w-full aspect-video overflow-hidden bg-muted flex-shrink-0">
                       {cls.imageURL && !imageErrors[cls.id] ? (
                         <img src={cls.imageURL} alt={cls.title} className="w-full h-full object-cover" loading="lazy" onError={() => setImageErrors((current) => ({ ...current, [cls.id]: true }))} />
                       ) : (

@@ -87,7 +87,9 @@ export default function CourseClasses() {
   }, [actualCourseId, subject, chapter, isArchive, isGroup, groupId, isAdmin])
 
   const fetchCourseData = async () => {
-    setLoading(true)
+    // Keep the page on screen when only the signed-in profile changes; show the loader
+    // only for the first load or a different course.
+    if (!course || (course.id !== courseId && course.slug !== courseId)) setLoading(true)
     setCourseNotFound(false)
     setGroupMissing(false)
     try {
@@ -235,7 +237,7 @@ export default function CourseClasses() {
 
   if (!hasAccess && !isAdmin) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4">
+      <div data-course-access-denied="true" className="min-h-screen flex items-center justify-center px-4">
         <div className="max-w-md w-full bg-card border border-border rounded-xl p-8 text-center">
           <div className="w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-6"><Lock className="w-10 h-10 text-red-500" /></div>
           <h2 className="text-2xl font-bold mb-3">Access Restricted</h2>

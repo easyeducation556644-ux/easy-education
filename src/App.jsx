@@ -655,15 +655,26 @@ function App() {
   const [accessVersion, setAccessVersion] = useState(0)
 
   useEffect(() => {
+    // Re-check course access only for a student who is looking at the "purchase" screen.
+    // Several userCourses/payments sync events usually arrive together right after the app
+    // opens; remounting every page for each of them made course pages restart, jump and
+    // block scrolling. One debounced remount, and only when access was denied, is enough.
+    let timer = null
     const handleCacheUpdate = (event) => {
       const collectionName = event?.detail?.collection
       if (collectionName !== "userCourses" && collectionName !== "payments") return
       if (!window.location.pathname.startsWith("/course/")) return
-      setAccessVersion((version) => version + 1)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (document.querySelector("[data-course-access-denied]")) setAccessVersion((version) => version + 1)
+      }, 600)
     }
 
     window.addEventListener("easy-education-cache-updated", handleCacheUpdate)
-    return () => window.removeEventListener("easy-education-cache-updated", handleCacheUpdate)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener("easy-education-cache-updated", handleCacheUpdate)
+    }
   }, [])
 
   return (
