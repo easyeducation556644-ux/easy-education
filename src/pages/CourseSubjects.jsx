@@ -10,6 +10,7 @@ import { useAuth } from "../contexts/AuthContext"
 import { useExam } from "../contexts/ExamContext"
 import { toast as showGlobalToast } from "../hooks/use-toast"
 import { isFirebaseId } from "../lib/utils/slugUtils"
+import { courseUsesFolders } from "../lib/classFolders"
 
 export default function CourseSubjects() {
   const { courseId } = useParams()
@@ -136,6 +137,11 @@ export default function CourseSubjects() {
       }
       
       if (courseData) {
+        if (courseUsesFolders(courseData)) {
+          // This course is organised in folders now; old Subject links open the folder view.
+          navigate(`/course/${courseId}/folders`, { replace: true })
+          return
+        }
         setCourse(courseData)
         setActualCourseId(resolvedCourseId)
 

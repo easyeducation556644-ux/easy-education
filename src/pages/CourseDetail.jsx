@@ -9,6 +9,7 @@ import { db } from "../lib/firebase"
 import { useAuth } from "../contexts/AuthContext"
 import { useCart } from "../contexts/CartContext"
 import { isFirebaseId } from "../lib/slug"
+import { courseContentPath } from "../lib/classFolders"
 
 const ENROLLMENT_COUNT_TTL_MS = 30 * 60 * 1000
 const ENROLLMENT_COUNT_PREFIX = "ee_course_enrollment_count_v1:"
@@ -238,12 +239,7 @@ export default function CourseDetail() {
   }
 
   const handleWatchNow = () => {
-    const courseIdentifier = course.slug || course.id
-    if (course.type === "batch") {
-      navigate(`/course/${courseIdentifier}/subjects`)
-    } else {
-      navigate(`/course/${courseIdentifier}/chapters`)
-    }
+    navigate(courseContentPath(course))
   }
 
   const handleEnrollFree = async () => {

@@ -297,15 +297,20 @@ export default function CourseWatch() {
     trackVideoWatch(item)
   }
 
+  // Classes placed in a folder step through that folder only; older classes keep the course-wide order.
+  const sequence = typeof currentClass?.folderId === "string" && currentClass.folderId
+    ? classes.filter((item) => item.folderId === currentClass.folderId && Boolean(item.isArchived) === Boolean(currentClass.isArchived))
+    : classes
+
   const handlePreviousVideo = () => {
-    const index = classes.findIndex((item) => item.id === currentClass?.id)
-    if (index > 0) selectClass(classes[index - 1])
+    const index = sequence.findIndex((item) => item.id === currentClass?.id)
+    if (index > 0) selectClass(sequence[index - 1])
     else showToast("This is the first video")
   }
 
   const handleNextVideo = () => {
-    const index = classes.findIndex((item) => item.id === currentClass?.id)
-    if (index >= 0 && index < classes.length - 1) selectClass(classes[index + 1])
+    const index = sequence.findIndex((item) => item.id === currentClass?.id)
+    if (index >= 0 && index < sequence.length - 1) selectClass(sequence[index + 1])
     else showToast("This is the last video")
   }
 

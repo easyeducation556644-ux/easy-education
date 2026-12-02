@@ -44,6 +44,7 @@ import CourseDetail from "./pages/CourseDetail"
 import CourseChapters from "./pages/CourseChapters"
 import CourseSubjects from "./pages/CourseSubjects"
 import CourseClasses from "./pages/CourseClasses"
+import CourseFolders from "./pages/CourseFolders"
 import CourseWatch from "./pages/CourseWatch"
 import Announcements from "./pages/Announcments"
 import AnnouncementDetail from "./pages/AnnouncementDetail"
@@ -697,6 +698,8 @@ function App() {
                   <Route path="/course/:courseId/archive/:chapter/classes" element={<ProtectedRoute><CourseClasses /></ProtectedRoute>} />
                   <Route path="/course/:courseId/classes/:chapter" element={<ProtectedRoute><CourseClasses /></ProtectedRoute>} />
                   <Route path="/course/:courseId/classes/:subject/:chapter" element={<ProtectedRoute><CourseClasses /></ProtectedRoute>} />
+                  <Route path="/course/:courseId/folders" element={<ProtectedRoute><CourseFolders /></ProtectedRoute>} />
+                  <Route path="/course/:courseId/folders/:folderId" element={<ProtectedRoute><CourseFolders /></ProtectedRoute>} />
                   <Route path="/course/:courseId/watch/:classId" element={<ProtectedRoute><CourseWatch /></ProtectedRoute>} />
                   <Route path="/course/:courseId/watch" element={<ProtectedRoute><CourseWatch /></ProtectedRoute>} />
                   <Route path="/checkout" element={<Checkout />} />

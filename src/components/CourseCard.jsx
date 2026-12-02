@@ -10,6 +10,7 @@ import { db } from "../lib/firebase"
 import ProgressBar from "./ProgressBar"
 import { toast } from "../hooks/use-toast"
 import { getCourseCategories } from "../lib/courseCategories"
+import { courseContentPath } from "../lib/classFolders"
 
 export default function CourseCard({ course, onAddToCart, showProgress = false, showResources = false, showMinimal = false }) {
   const { addToCart, removeFromCart, cartItems, openCart } = useCart()
@@ -307,7 +308,7 @@ export default function CourseCard({ course, onAddToCart, showProgress = false, 
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      navigate(course.type === "batch" ? `/course/${course.slug || course.id}/subjects` : `/course/${course.slug || course.id}/chapters`)
+                      navigate(courseContentPath(course))
                     }}
                     className="w-full px-4 py-2 bg-green-500/20 text-green-700 dark:text-green-400 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm font-medium hover:bg-green-500/30"
                   >

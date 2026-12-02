@@ -10,6 +10,7 @@ import { useAuth } from "../contexts/AuthContext"
 import { useExam } from "../contexts/ExamContext"
 import { toast as showGlobalToast } from "../hooks/use-toast"
 import { isFirebaseId } from "../lib/utils/slugUtils"
+import { courseUsesFolders } from "../lib/classFolders"
 
 const sortChapterNamesByOrder = (chapterNames, chapterItems) => {
   const orderByTitle = new Map()
@@ -164,6 +165,11 @@ export default function CourseChapters() {
       }
       
       if (courseData) {
+        if (courseUsesFolders(courseData) && !subject) {
+          // Folder courses keep the archive page (subject = "archive"); everything else opens folders.
+          navigate(`/course/${courseId}/folders`, { replace: true })
+          return
+        }
         setCourse(courseData)
         setActualCourseId(resolvedCourseId)
 

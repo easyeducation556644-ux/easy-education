@@ -9,6 +9,7 @@ import { db } from "../lib/firebase"
 import { useAuth } from "../contexts/AuthContext"
 import ProgressBar from "../components/ProgressBar"
 import { getCourseCategories } from "../lib/courseCategories"
+import { courseContentPath } from "../lib/classFolders"
 import { readViewSnapshot, writeViewSnapshot } from "../lib/viewSnapshotCache"
 
 function viewKey(uid) {
@@ -299,7 +300,7 @@ export default function MyCourses() {
                         <div className="flex items-center gap-1"><BookOpen className="w-4 h-4" /><span>{course.totalClasses} classes</span></div>
                       </div>
                       <button
-                        onClick={() => navigate(course.type === "batch" ? `/course/${course.id}/subjects` : `/course/${course.id}/chapters`)}
+                        onClick={() => navigate(courseContentPath(course, course.id))}
                         className="w-full py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors font-medium flex items-center justify-center gap-2 mt-2"
                       >
                         <Play className="w-4 h-4" />
