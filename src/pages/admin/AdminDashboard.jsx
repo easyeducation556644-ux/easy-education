@@ -28,6 +28,7 @@ import {
   Layers3,
   Monitor,
   PlayCircle,
+  PanelBottom,
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { collection, query, where, onSnapshot } from "firebase/firestore"
@@ -41,6 +42,7 @@ import ManageCourses from "./ManageCourses"
 import ManageClasses from "./ManageClasses"
 import FolderPresets from "./FolderPresets"
 import TutorialVideos from "./TutorialVideos"
+import FooterSettings from "./FooterSettings"
 import ManageClassGroups from "./ManageClassGroups"
 import ManageAnnouncements from "./ManageAnnouncements"
 import ManageCoupons from "./ManageCoupons"
@@ -116,6 +118,7 @@ export default function AdminDashboard() {
   const canReadNotifications = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.NOTIFICATIONS)
   const canManageClasses = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.CLASSES)
   const canManageCourses = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.COURSES)
+  const canManageSettings = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.SETTINGS)
 
   useEffect(() => {
     if (!canReadNotifications) {
@@ -156,6 +159,14 @@ export default function AdminDashboard() {
       description: "How-to videos shown first in every course's Demo Videos.",
       icon: PlayCircle,
     }] : []),
+    ...(canManageSettings ? [{
+      id: "__footer",
+      label: "Footer",
+      name: "Footer",
+      path: "/admin/footer",
+      description: "Edit the site footer: name, tagline, contact & follow links, copyright.",
+      icon: PanelBottom,
+    }] : []),
     ...(fullAdmin ? [{
       id: "__udvash",
       label: "Udvash",
@@ -174,6 +185,7 @@ export default function AdminDashboard() {
     if (item.id === "__trials") return fullAdmin
     if (item.id === "__class-groups" || item.id === "__folder-presets") return canManageClasses
     if (item.id === "__tutorial-videos") return canManageCourses
+    if (item.id === "__footer") return canManageSettings
     return item.fullAdminOnly ? fullAdmin : hasAdminPermission(userProfile, item.id)
   })
   const currentPage =
@@ -243,6 +255,7 @@ export default function AdminDashboard() {
               <Route path="categories" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CATEGORIES}><ManageCategories /></AdminRoute>} />
               <Route path="courses" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.COURSES}><ManageCourses /></AdminRoute>} />
               <Route path="classes" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASSES}><ManageClasses /></AdminRoute>} />
+              <Route path="footer" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.SETTINGS}><FooterSettings /></AdminRoute>} />
               <Route path="tutorial-videos" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.COURSES}><TutorialVideos /></AdminRoute>} />
               <Route path="folder-presets" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASSES}><FolderPresets /></AdminRoute>} />
               <Route path="class-groups" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASSES}><ManageClassGroups /></AdminRoute>} />
