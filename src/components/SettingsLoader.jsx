@@ -22,7 +22,7 @@ export default function SettingsLoader() {
           }
         })
 
-        document.title = appName
+        // Keep the SEO title from index.html; only the app name metadata follows settings.
 
         const themeMetaTag = document.querySelector('meta[name="theme-color"]')
         if (themeMetaTag) {
