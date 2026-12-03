@@ -173,17 +173,17 @@ export default function ResourceViewer({ resource }) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className={`space-y-2 min-w-0 ${isOpen ? "sm:col-span-2 lg:col-span-4" : ""}`}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-all border border-primary/20 hover:border-primary/40 font-medium text-sm group w-full sm:w-auto justify-center sm:justify-start hover:shadow-md"
+        className={`flex items-center gap-2 px-4 py-2.5 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg transition-all border border-primary/20 hover:border-primary/40 font-medium text-sm group w-full justify-center sm:justify-start hover:shadow-md ${isOpen ? "sm:w-auto" : ""}`}
       >
         {fileType === 'pdf' || fileType === 'google-drive' ? (
           <FileText className="w-4 h-4" />
         ) : (
           <ImageIcon className="w-4 h-4" />
         )}
-        <span>{resource.label}</span>
+        <span className="truncate">{resource.label}</span>
         {isOpen ? (
           <X className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 transition-opacity" />
         ) : (

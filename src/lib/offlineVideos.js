@@ -1,3 +1,4 @@
+import { getRumbleOfflineOptions } from "./rumbleSource"
 import { hasNativeDownloader, nativeRequest } from "./nativeAndroid"
 
 const OFFLINE_CACHE = "easy-education-offline-v2"
@@ -162,7 +163,13 @@ export async function getOfflineVideoOptions({ user, classId, videoUrl, signal }
   )
   const payload = await response.json().catch(() => null)
   if (!response.ok) {
-    throw new Error(payload?.error || "Unable to load offline video qualities")
+    // Rumble often refuses the server (HTTP 403); the browser can still read the streams.
+    try {
+      return await getRumbleOfflineOptions(videoUrl, { signal })
+    } catch (fallbackError) {
+      if (fallbackError?.name === "AbortError") throw fallbackError
+      throw new Error(payload?.error && !/HTTP \d+/.test(payload.error) ? payload.error : "অফলাইন কোয়ালিটি পাওয়া যায়নি")
+    }
   }
   return payload
 }

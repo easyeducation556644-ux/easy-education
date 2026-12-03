@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react"
+import { getRumbleStreams } from "../lib/rumbleSource"
 
 const YOUTUBE_REGEX =
   /(?:youtube\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\s]{11})/
@@ -25,6 +26,16 @@ const RUMBLE_REGEX =
   /rumble\.com\/(?:embed\/)?(v[a-zA-Z0-9]+)(?:[-/?#.]|$)/
 const DEFAULT_PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 const CONTROLS_HIDE_DELAY_MS = 4000
+// YouTube picks its stream quality from the iframe's layout size, so each choice maps to an internal width.
+const YT_QUALITY_WIDTH = { "1080": 1920, "720": 1280, "480": 854, "360": 640 }
+const YT_QUALITY_NAMES = { auto: "default", "1080": "hd1080", "720": "hd720", "480": "large", "360": "medium" }
+const YT_QUALITY_OPTIONS = [
+  { value: "auto", label: "Auto" },
+  { value: "1080", label: "1080p" },
+  { value: "720", label: "720p" },
+  { value: "480", label: "480p" },
+  { value: "360", label: "360p" },
+]
 
 let youtubeApiPromise
 
@@ -115,7 +126,7 @@ function loadHlsApi() {
   return hlsApiPromise
 }
 
-export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
+function PlayerCore({ url, onNext, onPrevious, forceProvider, streamType, poster, qualitySources }) {
   const [playing, setPlaying] = useState(false)
   const [volume, setVolume] = useState(100)
   const [currentTime, setCurrentTime] = useState(0)
@@ -143,15 +154,23 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
   const [showDoubleTapRight, setShowDoubleTapRight] = useState(false)
   const [doubleTapCount, setDoubleTapCount] = useState({ left: 0, right: 0 })
   const [playbackRates, setPlaybackRates] = useState(DEFAULT_PLAYBACK_RATES)
+  const [quality, setQuality] = useState("auto")
+  const [hlsLevels, setHlsLevels] = useState([])
+  const [sourceOverride, setSourceOverride] = useState(null)
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 })
+  const [ytEnded, setYtEnded] = useState(false)
+  const resumeTimeRef = useRef(0)
+  const activeUrl = sourceOverride || url
 
   const provider = useMemo(() => {
     if (!url) return "none"
+    if (forceProvider) return forceProvider
     if (YOUTUBE_REGEX.test(url)) return "youtube"
     if (DRIVE_REGEX.test(url)) return "drive"
     if (DAILYMOTION_REGEX.test(url)) return "dailymotion"
     if (RUMBLE_REGEX.test(url)) return "rumble"
     return "native"
-  }, [url])
+  }, [url, forceProvider])
   const isYouTube = provider === "youtube"
   const isDrive = provider === "drive"
   const isDailymotion = provider === "dailymotion"
@@ -204,11 +223,101 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
     setIsSeeking(false)
     setShowSettings(false)
     setPlaybackRates(DEFAULT_PLAYBACK_RATES)
+    setQuality("auto")
+    setHlsLevels([])
+    setSourceOverride(null)
+    setYtEnded(false)
+    resumeTimeRef.current = 0
     pendingSeekRef.current = 0
     currentTimeRef.current = 0
     setError(null)
     setLoading(Boolean(url) && !isDrive && !isDailymotion && !isRumble)
   }, [url, isDrive, isDailymotion, isRumble])
+
+  useEffect(() => {
+    if (!isYouTube) return
+    const element = containerRef.current
+    if (!element || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setStageSize({ w: width, h: height })
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [isYouTube])
+
+  // Bondi-style stage: the YouTube iframe is twice as tall as the video, so YouTube's own
+  // title bar / logo / "more videos" overlays sit in the letterbox area that is clipped away.
+  const ytStageStyle = useMemo(() => {
+    const { w, h } = stageSize
+    if (!w || !h) return { position: "absolute", inset: 0 }
+    const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1
+    const innerWidth =
+      quality === "auto"
+        ? Math.min(1920, Math.max(1280, Math.round(w * dpr)))
+        : YT_QUALITY_WIDTH[quality] || 1280
+    const videoHeight = (innerWidth * 9) / 16
+    const scale = Math.min(w / innerWidth, h / videoHeight)
+    const left = (w - innerWidth * scale) / 2
+    const top = (h - videoHeight * scale) / 2 - (videoHeight / 2) * scale
+    return {
+      position: "absolute",
+      left: 0,
+      top: 0,
+      width: `${innerWidth}px`,
+      height: `${videoHeight * 2}px`,
+      transformOrigin: "0 0",
+      transform: `translate(${left}px, ${top}px) scale(${scale})`,
+    }
+  }, [stageSize, quality])
+
+  const qualityOptions = useMemo(() => {
+    if (isYouTube) return YT_QUALITY_OPTIONS
+    if (hlsLevels.length > 1) return [{ value: "auto", label: "Auto" }, ...hlsLevels]
+    if (qualitySources?.length > 1) {
+      return [
+        { value: "auto", label: "Auto" },
+        ...qualitySources.map((item) => ({ value: `src:${item.height}`, label: `${item.height}p` })),
+      ]
+    }
+    return []
+  }, [isYouTube, hlsLevels, qualitySources])
+
+  const selectQuality = (value) => {
+    setQuality(value)
+    setShowSettings(false)
+    if (isYouTube) {
+      try {
+        playerRef.current?.setPlaybackQuality?.(YT_QUALITY_NAMES[value] || "default")
+      } catch {
+        // Quality hint is best-effort; the stage size drives the real choice.
+      }
+      return
+    }
+    if (String(value).startsWith("src:")) {
+      const source = qualitySources?.find((item) => `src:${item.height}` === value)
+      if (source?.url && source.url !== activeUrl) {
+        resumeTimeRef.current = currentTimeRef.current
+        setSourceOverride(source.url)
+      }
+      return
+    }
+    if (value === "auto" && sourceOverride) {
+      resumeTimeRef.current = currentTimeRef.current
+      setSourceOverride(null)
+      return
+    }
+    if (hlsRef.current) {
+      hlsRef.current.currentLevel = value === "auto" ? -1 : Number(value)
+    }
+  }
+
+  const qualityBadge = (() => {
+    if (quality === "auto") return ""
+    const label = qualityOptions.find((option) => option.value === quality)?.label || ""
+    const height = parseInt(label, 10)
+    return height >= 720 ? "HD" : ""
+  })()
 
   const getYouTubeId = (url) => {
     const match = url.match(YOUTUBE_REGEX)
@@ -410,6 +519,7 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
                 setLoading(false)
                 disableYouTubeCaptions(event.target)
               }
+              setYtEnded(state === YT.PlayerState.ENDED)
               if (state === YT.PlayerState.ENDED) {
                 setPlaying(false)
                 onNextRef.current?.()
@@ -515,9 +625,9 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
     const video = videoRef.current
     let cancelled = false
 
-    if (url.includes(".m3u8")) {
+    if (streamType === "hls" || activeUrl.includes(".m3u8")) {
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = url
+        video.src = activeUrl
         video.play().catch(() => {
           // Autoplay failed, user interaction needed
         })
@@ -548,10 +658,22 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
               })
               let recoveryAttempts = 0
               hlsRef.current = hls
-              hls.loadSource(url)
+              hls.loadSource(activeUrl)
               hls.attachMedia(video)
               hls.on(Hls.Events.MANIFEST_PARSED, () => {
                 recoveryAttempts = 0
+                const seen = new Set()
+                const levels = (hls.levels || [])
+                  .map((level, index) => ({ index, height: level.height || 0 }))
+                  .filter((level) => level.height > 0 && !seen.has(level.height) && seen.add(level.height))
+                  .sort((a, b) => b.height - a.height)
+                  .map((level) => ({ value: String(level.index), label: `${level.height}p` }))
+                setHlsLevels(levels)
+                if (resumeTimeRef.current > 0) {
+                  video.currentTime = resumeTimeRef.current
+                  resumeTimeRef.current = 0
+                }
+                video.playbackRate = playbackRateRef.current
                 setLoading(false)
                 video.play().catch(() => {
                   // Autoplay failed
@@ -601,7 +723,7 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
           })
       }
     } else {
-      video.src = url
+      video.src = activeUrl
       video.play().catch(() => {
         // Autoplay failed
       })
@@ -621,7 +743,7 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
       video.removeAttribute("src")
       video.load()
     }
-  }, [url, isYouTube, isDrive, isDailymotion, isRumble])
+  }, [activeUrl, streamType, isYouTube, isDrive, isDailymotion, isRumble])
 
   useEffect(() => {
     const video = videoRef.current
@@ -1209,6 +1331,7 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
           inset: 0 !important;
           width: 100% !important;
           height: 100% !important;
+          max-width: none !important;
           border: 0 !important;
           pointer-events: none !important;
         }
@@ -1469,23 +1592,17 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
 
         {isYouTube ? (
           <>
-            <div
-              key={url}
-              ref={youtubeContainerRef}
-              id="yt-player"
-              className="absolute inset-0 w-full h-full transition-all duration-100"
-            />
-            {!hasStartedPlaying && <div className="absolute inset-0 bg-black z-10 pointer-events-none" />}
-            <div
-              className={`provider-top-mask absolute inset-x-0 top-0 z-[35] pointer-events-none transition-opacity duration-200 ${
-                !playing || showControls ? "opacity-100" : "opacity-0"
-              }`}
-            />
-            <div
-              className={`provider-bottom-mask absolute bottom-0 right-0 z-[35] pointer-events-none transition-opacity duration-200 ${
-                !playing ? "opacity-100" : "opacity-0"
-              }`}
-            />
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              <div style={ytStageStyle}>
+                <div
+                  key={url}
+                  ref={youtubeContainerRef}
+                  id="yt-player"
+                  className="absolute inset-0 w-full h-full"
+                />
+              </div>
+            </div>
+            {(!hasStartedPlaying || ytEnded) && <div className="absolute inset-0 bg-black z-10 pointer-events-none" />}
           </>
         ) : isDrive ? (
           <iframe
@@ -1514,6 +1631,7 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
         ) : (
           <video
             ref={videoRef}
+            poster={poster || undefined}
             className="absolute inset-0 w-full h-full object-contain transition-all duration-100"
             playsInline
             preload="auto"
@@ -1859,7 +1977,14 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
                       className="text-white hover:text-red-500 transition-colors p-1"
                       aria-label="Settings"
                     >
-                      <Settings className="w-5 h-5" />
+                      <span className="relative block">
+                        <Settings className="w-5 h-5" />
+                        {qualityBadge && (
+                          <span className="absolute -top-1.5 -right-2 rounded bg-red-600 px-0.5 text-[8px] font-bold leading-3 text-white">
+                            {qualityBadge}
+                          </span>
+                        )}
+                      </span>
                     </motion.button>
                     <AnimatePresence>
                       {showSettings && (
@@ -1867,8 +1992,29 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
                           initial={{ opacity: 0, y: 10, scale: 0.9 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: 10, scale: 0.9 }}
-                          className="absolute bottom-full right-0 mb-3 bg-black/95 backdrop-blur-xl rounded-xl p-3 min-w-[160px] shadow-2xl border border-white/10"
+                          className="absolute bottom-full right-0 mb-3 bg-black/95 backdrop-blur-xl rounded-xl p-3 min-w-[180px] max-h-[70vh] overflow-y-auto shadow-2xl border border-white/10"
                         >
+                          {qualityOptions.length > 0 && (
+                            <>
+                              <div className="text-white text-xs font-bold mb-2 px-2 text-gray-400">QUALITY</div>
+                              <div className="grid grid-cols-2 gap-1 mb-3">
+                                {qualityOptions.map((option) => (
+                                  <button
+                                    key={option.value}
+                                    type="button"
+                                    onClick={() => selectQuality(option.value)}
+                                    className={`px-2 py-1.5 text-sm rounded-lg transition-all ${
+                                      quality === option.value
+                                        ? "bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold"
+                                        : "text-white/80 hover:bg-white/10 hover:text-white"
+                                    }`}
+                                  >
+                                    {option.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          )}
                           <div className="text-white text-xs font-bold mb-2 px-2 text-gray-400">SPEED</div>
                           <div className="space-y-1">
                             {playbackRates.map((rate) => (
@@ -1917,4 +2063,59 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
       </div>
     </>
   )
+}
+
+// Rumble classes play in our own <video> + hls.js player (no Rumble UI/branding).
+// If the stream can't be resolved in the browser, fall back to the Rumble embed.
+export default function CustomVideoPlayer(props) {
+  const { url } = props
+  const isRumbleSource = Boolean(url) && RUMBLE_REGEX.test(url)
+  const [rumbleState, setRumbleState] = useState({ key: null, stream: null })
+
+  useEffect(() => {
+    if (!isRumbleSource) return
+    const controller = new AbortController()
+    getRumbleStreams(url, { signal: controller.signal })
+      .then((stream) => {
+        if (!controller.signal.aborted) setRumbleState({ key: url, stream: stream?.masterUrl ? stream : null })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRumbleState({ key: url, stream: null })
+      })
+    return () => controller.abort()
+  }, [url, isRumbleSource])
+
+  const qualitySources = useMemo(
+    () => (rumbleState.stream?.qualities || []).map((item) => ({ height: item.height, url: item.playlistUrl })),
+    [rumbleState.stream],
+  )
+
+  if (!isRumbleSource) return <PlayerCore {...props} />
+
+  if (rumbleState.key !== url) {
+    return (
+      <div
+        className="w-full aspect-video bg-black rounded-xl flex items-center justify-center"
+        data-security-zone="video-player"
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <div className="h-10 w-10 rounded-full border-4 border-white/20 border-t-white animate-spin" />
+      </div>
+    )
+  }
+
+  if (rumbleState.stream) {
+    return (
+      <PlayerCore
+        {...props}
+        url={rumbleState.stream.masterUrl}
+        forceProvider="native"
+        streamType="hls"
+        poster={rumbleState.stream.poster}
+        qualitySources={qualitySources}
+      />
+    )
+  }
+
+  return <PlayerCore {...props} />
 }

@@ -461,7 +461,7 @@ export default function CourseWatch() {
           {Array.isArray(currentClass?.resourceLinks) && currentClass.resourceLinks.length > 0 && (
             <div className="bg-card border border-border rounded-lg sm:rounded-xl p-4 sm:p-6 shadow-lg">
               <h2 className="text-lg sm:text-xl font-bold flex items-center gap-2 mb-4"><FileText className="w-5 h-5 text-primary" />Class Resources</h2>
-              <div className="space-y-3">{currentClass.resourceLinks.map((resource, index) => resource.label && resource.url ? <ResourceViewer key={index} resource={resource} /> : null)}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">{currentClass.resourceLinks.map((resource, index) => resource.label && resource.url ? <ResourceViewer key={index} resource={resource} /> : null)}</div>
             </div>
           )}
 
