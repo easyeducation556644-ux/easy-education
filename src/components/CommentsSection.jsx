@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { AnimatePresence, motion } from "framer-motion"
-import { Image as ImageIcon, Loader2, MessageCircle, MoreHorizontal, Send, Trash2, User as UserIcon, X } from "lucide-react"
+import { ChevronDown, Image as ImageIcon, Loader2, MessageCircle, MoreHorizontal, Send, Trash2, User as UserIcon, X } from "lucide-react"
 import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, where } from "firebase/firestore"
 import { formatDistanceToNow } from "date-fns"
 import { db } from "../lib/firebase"
 import { uploadImageToImgBB } from "../lib/imgbb"
 import { useAuth } from "../contexts/AuthContext"
+import ClassReactions from "./ClassReactions"
 
 const toMillis = (value) => (value?.toDate ? value.toDate().getTime() : value?.seconds ? value.seconds * 1000 : 0)
 
@@ -27,11 +29,12 @@ function ImageLightbox({ url, onClose }) {
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [onClose])
-  return (
+  return createPortal(
     <motion.div className="fixed inset-0 z-[95] bg-black/90 flex items-center justify-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
       <button onClick={onClose} className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Close"><X className="w-6 h-6" /></button>
       <motion.img src={url} alt="" className="max-w-full max-h-full rounded-lg object-contain" initial={{ scale: 0.95 }} animate={{ scale: 1 }} onClick={(event) => event.stopPropagation()} />
-    </motion.div>
+    </motion.div>,
+    document.body,
   )
 }
 
@@ -212,6 +215,7 @@ function CommentItem({ comment, me, currentUser, isAdmin, onReply, onDelete, onO
 
           <div className="flex items-center gap-3 mt-0.5 px-3 text-xs text-muted-foreground">
             <span title={millis ? new Date(millis).toLocaleString() : ""}>{millis ? formatDistanceToNow(new Date(millis), { addSuffix: true }) : "Just now"}</span>
+            <ClassReactions classId={`comment:${comment.id}`} currentUser={currentUser} compact />
             {depth < 6 && <button onClick={() => setReplying((open) => !open)} className="font-semibold hover:underline">Reply</button>}
           </div>
 
@@ -257,6 +261,8 @@ function CommentItem({ comment, me, currentUser, isAdmin, onReply, onDelete, onO
 export default function CommentsSection({ classId, currentUser, isAdmin }) {
   const { userProfile } = useAuth()
   const [comments, setComments] = useState([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [lightbox, setLightbox] = useState("")
 
@@ -273,6 +279,7 @@ export default function CommentsSection({ classId, currentUser, isAdmin }) {
       commentsQuery,
       (snapshot) => {
         const topLevelKey = `${classId}_toplevel`
+        setTotalCount(snapshot.size)
         const topLevel = snapshot.docs
           .map((item) => ({ id: item.id, ...item.data() }))
           .filter((comment) => comment.classTopLevelKey === topLevelKey || comment.isTopLevel === true || !comment.parentId)
@@ -335,28 +342,52 @@ export default function CommentsSection({ classId, currentUser, isAdmin }) {
 
   return (
     <div className="bg-card border border-border rounded-lg sm:rounded-xl p-4 sm:p-6 shadow-lg">
-      <h2 className="text-lg font-bold flex items-center gap-2 mb-4">
-        <MessageCircle className="w-5 h-5 text-primary" />
-        Comments
-        {comments.length > 0 && <span className="text-sm font-medium text-muted-foreground">({comments.length})</span>}
-      </h2>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-3 text-left group"
+      >
+        <span className="text-lg font-bold flex items-center gap-2">
+          <MessageCircle className="w-5 h-5 text-primary" />
+          Comments
+          <span className="text-sm font-medium text-muted-foreground">({totalCount})</span>
+        </span>
+        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ type: "spring", stiffness: 400, damping: 28 }} className="p-1.5 rounded-full bg-muted group-hover:bg-muted/70">
+          <ChevronDown className="w-5 h-5" />
+        </motion.span>
+      </button>
 
-      <Composer me={me} placeholder="Write a comment…" onSubmit={postComment} />
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="comments-body"
+            initial={{ height: 0, opacity: 0, overflow: "hidden" }}
+            animate={{ height: "auto", opacity: 1, transitionEnd: { overflow: "visible" } }}
+            exit={{ height: 0, opacity: 0, overflow: "hidden" }}
+            transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+          >
+            <div className="pt-4">
+              <Composer me={me} placeholder="Write a comment…" onSubmit={postComment} />
 
-      <div className="mt-2">
-        {loading ? (
-          <div className="py-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
-        ) : comments.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <MessageCircle className="w-10 h-10 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No comments yet. Be the first to comment!</p>
-          </div>
-        ) : (
-          comments.map((comment) => (
-            <CommentItem key={comment.id} comment={comment} me={me} currentUser={currentUser} isAdmin={isAdmin} onReply={postReply} onDelete={deleteComment} onOpenImage={setLightbox} />
-          ))
+              <div className="mt-2">
+                {loading ? (
+                  <div className="py-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+                ) : comments.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <MessageCircle className="w-10 h-10 mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">No comments yet. Be the first to comment!</p>
+                  </div>
+                ) : (
+                  comments.map((comment) => (
+                    <CommentItem key={comment.id} comment={comment} me={me} currentUser={currentUser} isAdmin={isAdmin} onReply={postReply} onDelete={deleteComment} onOpenImage={setLightbox} />
+                  ))
+                )}
+              </div>
+            </div>
+          </motion.div>
         )}
-      </div>
+      </AnimatePresence>
 
       <AnimatePresence>{lightbox && <ImageLightbox url={lightbox} onClose={() => setLightbox("")} />}</AnimatePresence>
     </div>
