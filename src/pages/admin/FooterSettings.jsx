@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Loader2, PanelBottom, Plus, RotateCcw, Save, Trash2
 import { doc, getDocFromServer, setDoc } from "../../lib/cacheV2Firestore"
 import { db } from "../../lib/firebase"
 import { toast } from "../../hooks/use-toast"
+import RichTextField from "../../components/RichTextField"
 import {
   DEFAULT_FOOTER,
   FOOTER_DOC,
@@ -175,23 +176,28 @@ export default function FooterSettings() {
         </div>
       </div>
 
-      <section className="bg-card border border-border rounded-xl p-4 grid gap-4 md:grid-cols-2">
-        <label className="block">
+      <section className="bg-card border border-border rounded-xl p-4 grid gap-4">
+        <div>
           <span className="block text-sm font-medium mb-1">নাম (বড় করে লেখা)</span>
-          <input value={footer.brandName} onChange={(e) => setFooter({ ...footer, brandName: e.target.value })} className={inputClass} />
-        </label>
+          <RichTextField
+            value={footer.brandName}
+            onChange={(brandName) => setFooter((current) => ({ ...current, brandName }))}
+            placeholder="Easy Education"
+          />
+          <p className="text-xs text-muted-foreground mt-1">কোনো ফরম্যাট না দিলে আগের মতো রঙিন (গ্রেডিয়েন্ট) নাম দেখাবে।</p>
+        </div>
+        <div>
+          <span className="block text-sm font-medium mb-1">নামের নিচের ছোট বর্ণনা</span>
+          <RichTextField
+            value={footer.tagline}
+            onChange={(tagline) => setFooter((current) => ({ ...current, tagline }))}
+            placeholder="এক-দুই লাইনের বর্ণনা"
+            minHeight={64}
+          />
+        </div>
         <label className="block">
           <span className="block text-sm font-medium mb-1">কপিরাইট লেখা (একদম নিচে)</span>
           <input value={footer.copyright} onChange={(e) => setFooter({ ...footer, copyright: e.target.value })} className={inputClass} />
-        </label>
-        <label className="block md:col-span-2">
-          <span className="block text-sm font-medium mb-1">নামের নিচের ছোট বর্ণনা</span>
-          <textarea
-            value={footer.tagline}
-            onChange={(e) => setFooter({ ...footer, tagline: e.target.value })}
-            rows={2}
-            className={`${inputClass} resize-y`}
-          />
         </label>
       </section>
 

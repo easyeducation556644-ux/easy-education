@@ -129,9 +129,9 @@ export default function CourseCard({ course, onAddToCart, showProgress = false, 
         where("courseId", "==", course.id),
       )
       const watchedSnapshot = await getDocs(watchedQuery)
-      const watchedClasses = watchedSnapshot.size
+      const watchedClasses = watchedSnapshot.docs.filter((progressDoc) => progressDoc.data().completed === true).length
 
-      setProgress(Math.round((watchedClasses / totalClasses) * 100))
+      setProgress(Math.min(100, Math.round((watchedClasses / totalClasses) * 100)))
     } catch (error) {
       console.error("Error calculating progress:", error)
       setProgress(0)

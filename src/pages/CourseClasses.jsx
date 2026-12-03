@@ -294,7 +294,7 @@ export default function CourseClasses() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(index * 0.06, 0.36) }}
                 onClick={() => navigate(`${groupBasePath}?subject=${encodeURIComponent(name)}`)}
-                className="group relative bg-card border border-slate-200 dark:border-border rounded-xl shadow-[0_2px_10px_-2px_rgba(15,23,42,0.12)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out p-6 text-left"
+                className="group relative bg-card border border-slate-300 dark:border-border rounded-xl shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out p-6 text-left"
               >
                 <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mb-4"><BookOpen className="w-6 h-6 text-primary" /></div>
                 <h3 className="text-lg font-bold group-hover:text-primary">{name}</h3>
@@ -317,7 +317,7 @@ export default function CourseClasses() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: Math.min(index * 0.06, 0.36) }}
                   onClick={() => navigate(`${groupBasePath}?${queryParts.join("&")}`)}
-                  className="group relative bg-card border border-slate-200 dark:border-border rounded-xl shadow-[0_2px_10px_-2px_rgba(15,23,42,0.12)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out p-6 text-left"
+                  className="group relative bg-card border border-slate-300 dark:border-border rounded-xl shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out p-6 text-left"
                 >
                   <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mb-4"><BookOpen className="w-6 h-6 text-primary" /></div>
                   <h3 className="text-lg font-bold group-hover:text-primary">{name}</h3>
@@ -337,7 +337,7 @@ export default function CourseClasses() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(index * 0.06, 0.36) }}
                 onClick={() => navigate(`/course/${courseId}/watch/${cls.id}`)}
-                className="group relative bg-card border border-slate-200 dark:border-border rounded-xl shadow-[0_2px_10px_-2px_rgba(15,23,42,0.12)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left flex flex-col"
+                className="group relative bg-card border border-slate-300 dark:border-border rounded-xl shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left flex flex-col"
               >
                 <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-secondary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
                 <div className="relative w-full h-48 overflow-hidden bg-muted flex-shrink-0">
@@ -347,7 +347,7 @@ export default function CourseClasses() {
                     <div className="w-full h-full flex items-center justify-center bg-primary/10 group-hover:bg-primary/20"><Play className="w-12 h-12 fill-current text-primary" /></div>
                   )}
                 </div>
-                <div className="relative p-6 flex-1 flex flex-col">
+                <div className="relative p-6 flex-1 flex flex-col border-t border-slate-200 dark:border-border bg-gradient-to-b from-slate-50 to-slate-100 dark:from-transparent dark:to-transparent">
                   <h3 className="text-lg font-bold mb-3 line-clamp-2 group-hover:text-primary">{cls.title}</h3>
                   {arrayValue(cls.teacherName).length > 0 && <div className="mb-2 text-sm text-muted-foreground"><span className="truncate">{arrayValue(cls.teacherName).join(", ")}</span></div>}
                   {Array.isArray(cls.resourceLinks) && cls.resourceLinks.length > 0 && (

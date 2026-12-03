@@ -4,7 +4,7 @@
 
 :root {
   /* Vercel-inspired minimalist color palette: black, white, grays */
-  --background: oklch(0.99 0.002 0);
+  --background: oklch(0.962 0.005 260);
   --foreground: oklch(0.15 0.01 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.15 0.01 0);
@@ -14,13 +14,13 @@
   --primary-foreground: oklch(0.99 0.01 0);
   --secondary: oklch(0.5 0.01 0);
   --secondary-foreground: oklch(0.99 0.01 0);
-  --muted: oklch(0.95 0.01 0);
+  --muted: oklch(0.935 0.008 260);
   --muted-foreground: oklch(0.55 0.01 0);
   --accent: oklch(0.15 0.01 0);
   --accent-foreground: oklch(0.99 0.01 0);
   --destructive: oklch(0.58 0.24 25);
   --destructive-foreground: oklch(0.99 0.01 0);
-  --border: oklch(0.92 0.01 0);
+  --border: oklch(0.875 0.01 260);
   --input: oklch(0.97 0.01 0);
   --ring: oklch(0.15 0.01 0);
   --chart-1: oklch(0.15 0.01 0);

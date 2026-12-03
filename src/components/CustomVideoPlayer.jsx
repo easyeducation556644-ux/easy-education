@@ -126,7 +126,7 @@ function loadHlsApi() {
   return hlsApiPromise
 }
 
-function PlayerCore({ url, onNext, onPrevious, forceProvider, streamType, poster, qualitySources }) {
+function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, streamType, poster, qualitySources }) {
   const [playing, setPlaying] = useState(false)
   const [volume, setVolume] = useState(100)
   const [currentTime, setCurrentTime] = useState(0)
@@ -199,6 +199,15 @@ function PlayerCore({ url, onNext, onPrevious, forceProvider, streamType, poster
   useEffect(() => {
     onNextRef.current = onNext
   }, [onNext])
+
+  // Lets the page track how much of the class was actually watched (progress / completion).
+  const onTimeUpdateRef = useRef(onTimeUpdate)
+  useEffect(() => {
+    onTimeUpdateRef.current = onTimeUpdate
+  }, [onTimeUpdate])
+  useEffect(() => {
+    if (playing) onTimeUpdateRef.current?.(currentTime, duration)
+  }, [currentTime, duration, playing])
 
   useEffect(() => {
     volumeRef.current = volume

@@ -139,14 +139,19 @@ export default function MyCourses() {
             const [classesSnapshot, watchedSnapshot] = await Promise.all([
               getDocs(query(collection(db, "classes"), where("courseId", "==", courseId))),
               getDocs(query(
-                collection(db, "watched"),
+                collection(db, "userProgress"),
                 where("userId", "==", currentUser.uid),
                 where("courseId", "==", courseId),
               )),
             ])
 
             const totalClasses = classesSnapshot.size
-            const watchedClasses = watchedSnapshot.size
+            // Completed = the student played at least half of the class (see CourseWatch).
+            const classIds = new Set(classesSnapshot.docs.map((classDoc) => classDoc.id))
+            const watchedClasses = watchedSnapshot.docs.filter((progressDoc) => {
+              const data = progressDoc.data()
+              return data.completed === true && classIds.has(data.classId)
+            }).length
             const progressPercent = totalClasses > 0
               ? Math.round((watchedClasses / totalClasses) * 100)
               : 0
@@ -203,7 +208,7 @@ export default function MyCourses() {
 
   return (
     <div className="min-h-screen py-8 md:py-12 px-4 bg-background">
-      <div className="container mx-auto max-w-5xl">
+      <div className="container mx-auto max-w-7xl">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
           <h1 className="text-3xl md:text-4xl font-bold mb-2">My Courses</h1>
           <p className="text-muted-foreground">Track your learning progress and continue where you left off</p>
@@ -214,8 +219,8 @@ export default function MyCourses() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[0, 1, 2, 3].map((item) => <div key={item} className="h-24 rounded-xl bg-muted animate-pulse" />)}
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[0, 1, 2].map((item) => <div key={item} className="h-72 rounded-xl bg-muted animate-pulse" />)}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[0, 1, 2, 3].map((item) => <div key={item} className="h-72 rounded-xl bg-muted animate-pulse" />)}
             </div>
           </div>
         ) : (
@@ -256,9 +261,9 @@ export default function MyCourses() {
             </div>
 
             {filteredCourses.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {filteredCourses.map((course) => (
-                  <div key={course.id} className="bg-card border border-border rounded-xl overflow-hidden group">
+                  <div key={course.id} className="bg-card border border-slate-300 dark:border-border rounded-xl overflow-hidden group flex flex-col shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:-translate-y-1 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] transition-all duration-300">
                     <div className="relative aspect-video bg-gradient-to-br from-primary/20 to-secondary/20 overflow-hidden">
                       {course.thumbnailURL ? (
                         <img
@@ -281,9 +286,9 @@ export default function MyCourses() {
                       )}
                     </div>
 
-                    <div className="p-4 space-y-3">
+                    <div className="flex-1 p-4 space-y-3 border-t border-slate-200 dark:border-border bg-gradient-to-b from-slate-50 to-slate-100 dark:from-transparent dark:to-transparent">
                       <div>
-                        <h3 className="font-semibold text-lg line-clamp-2 mb-1">{course.title}</h3>
+                        <h3 className="font-semibold text-base line-clamp-2 mb-1">{course.title}</h3>
                         <p className="text-xs text-muted-foreground">
                           {getCourseCategories(course).join(", ") || "Uncategorized"}
                         </p>

@@ -234,7 +234,7 @@ export default function CourseFolders() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(index * 0.05, 0.3) }}
                       onClick={() => openFolder(folder.id)}
-                      className="group h-full flex flex-col justify-start items-stretch bg-card border border-slate-200 dark:border-border rounded-xl shadow-[0_2px_10px_-2px_rgba(15,23,42,0.12)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left"
+                      className="group h-full flex flex-col justify-start items-stretch bg-card border border-slate-300 dark:border-border rounded-xl shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left"
                     >
                       <div className="w-full aspect-video bg-primary/10 flex items-center justify-center overflow-hidden">
                         {hasImage ? (
@@ -243,7 +243,7 @@ export default function CourseFolders() {
                           <Folder className="w-16 h-16 text-primary fill-primary/20" />
                         )}
                       </div>
-                      <div className="p-4">
+                      <div className="flex-1 p-4 border-t border-slate-200 dark:border-border bg-gradient-to-b from-slate-50 to-slate-100 dark:from-transparent dark:to-transparent">
                         <h3 className="text-base font-bold line-clamp-2 group-hover:text-primary">{folder.title}</h3>
                         <p className="text-xs text-muted-foreground mt-1">{count} class{count === 1 ? "" : "es"}</p>
                       </div>
@@ -255,10 +255,10 @@ export default function CourseFolders() {
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
                     onClick={() => navigate(`/course/${courseId}/subjects/archive/chapters`)}
-                    className="group h-full flex flex-col justify-start items-stretch bg-card border border-slate-200 dark:border-border rounded-xl shadow-[0_2px_10px_-2px_rgba(15,23,42,0.12)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left"
+                    className="group h-full flex flex-col justify-start items-stretch bg-card border border-slate-300 dark:border-border rounded-xl shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left"
                   >
                     <div className="w-full aspect-video bg-orange-500/10 flex items-center justify-center"><Archive className="w-14 h-14 text-orange-500" /></div>
-                    <div className="p-4">
+                    <div className="flex-1 p-4 border-t border-slate-200 dark:border-border bg-gradient-to-b from-slate-50 to-slate-100 dark:from-transparent dark:to-transparent">
                       <h3 className="text-lg font-bold group-hover:text-primary">Archive</h3>
                       <p className="text-xs text-muted-foreground mt-1">{archivedCount} class{archivedCount === 1 ? "" : "es"}</p>
                     </div>
@@ -276,7 +276,7 @@ export default function CourseFolders() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: Math.min(index * 0.06, 0.36) }}
                     onClick={() => navigate(`/course/${courseId}/watch/${cls.id}`)}
-                    className="group relative bg-card border border-slate-200 dark:border-border rounded-xl shadow-[0_2px_10px_-2px_rgba(15,23,42,0.12)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left flex flex-col"
+                    className="group relative bg-card border border-slate-300 dark:border-border rounded-xl shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left flex flex-col"
                   >
                     <div className="relative w-full aspect-video overflow-hidden bg-muted flex-shrink-0">
                       {cls.imageURL && !imageErrors[cls.id] ? (
@@ -285,7 +285,7 @@ export default function CourseFolders() {
                         <div className="w-full h-full flex items-center justify-center bg-primary/10 group-hover:bg-primary/20"><Play className="w-12 h-12 fill-current text-primary" /></div>
                       )}
                     </div>
-                    <div className="relative p-4 flex-1 flex flex-col">
+                    <div className="relative p-4 flex-1 flex flex-col border-t border-slate-200 dark:border-border bg-gradient-to-b from-slate-50 to-slate-100 dark:from-transparent dark:to-transparent">
                       <h3 className="text-base font-bold mb-2 line-clamp-2 group-hover:text-primary">{cls.title}</h3>
                       {arrayValue(cls.teacherName).length > 0 && <div className="mb-2 text-sm text-muted-foreground truncate">{arrayValue(cls.teacherName).join(", ")}</div>}
                       {Array.isArray(cls.resourceLinks) && cls.resourceLinks.length > 0 && (

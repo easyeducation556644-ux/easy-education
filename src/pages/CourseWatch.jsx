@@ -275,18 +275,60 @@ export default function CourseWatch() {
     }
   }
 
-  const trackVideoWatch = async (classItem) => {
-    if (!actualCourseId || !currentUser?.uid) return
-    try {
-      await setDoc(doc(db, "watched", `${currentUser.uid}_${actualCourseId}_${classItem.id}`), {
+  // A class counts as completed once the student has actually played at least half of it.
+  // Only real playback is counted (seeking ahead does not add time); the running total is kept
+  // per device in localStorage, and one userProgress doc is written when the 50% mark is reached.
+  const watchProgressRef = useRef({ key: null, seconds: 0, last: 0, done: false, savedAt: 0 })
+  const handlePlayerTime = (time, duration) => {
+    if (!currentUser?.uid || !actualCourseId || !currentClass?.id) return
+    if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0) return
+    const key = `${currentUser.uid}_${actualCourseId}_${currentClass.id}`
+    const storageKey = `ee_watch_progress_${key}`
+    const state = watchProgressRef.current
+    if (state.key !== key) {
+      let saved = null
+      try {
+        saved = JSON.parse(localStorage.getItem(storageKey) || "null")
+      } catch {
+        saved = null
+      }
+      watchProgressRef.current = { key, seconds: Number(saved?.seconds) || 0, last: time, done: Boolean(saved?.done), savedAt: Date.now() }
+      return
+    }
+
+    const delta = time - state.last
+    state.last = time
+    if (delta > 0 && delta <= 4) state.seconds = Math.min(duration, state.seconds + delta)
+
+    const persist = () => {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ seconds: Math.round(state.seconds), done: state.done }))
+      } catch {
+        // Storage unavailable — progress still counts for this session.
+      }
+    }
+    if (Date.now() - state.savedAt > 5000) {
+      state.savedAt = Date.now()
+      persist()
+    }
+
+    if (!state.done && state.seconds >= duration * 0.5) {
+      state.done = true
+      persist()
+      const classItem = currentClass
+      setDoc(doc(db, "userProgress", key), {
         userId: currentUser.uid,
         courseId: actualCourseId,
         classId: classItem.id,
-        className: classItem.title,
-        watchedAt: serverTimestamp(),
-      }, { merge: true })
-    } catch (error) {
-      console.error("Error tracking video watch:", error)
+        className: classItem.title || "",
+        completed: true,
+        percent: Math.min(100, Math.round((state.seconds / duration) * 100)),
+        completedAt: serverTimestamp(),
+      }, { merge: true }).catch((error) => {
+        console.error("Error saving class progress:", error)
+        state.done = false
+        persist()
+      })
     }
   }
 
@@ -297,7 +339,6 @@ export default function CourseWatch() {
 
   const selectClass = (item) => {
     setCurrentClass(item)
-    trackVideoWatch(item)
   }
 
   // Classes placed in a folder step through that folder only; older classes keep the course-wide order.
@@ -402,6 +443,7 @@ export default function CourseWatch() {
                   url={offlineSaved && currentUser?.uid && RUMBLE_URL_PATTERN.test(currentClass.videoURL) ? offlinePlaybackUrl || getOfflineVideoUrl(currentUser.uid, currentClass.id) : currentClass.videoURL}
                   onNext={handleNextVideo}
                   onPrevious={handlePreviousVideo}
+                  onTimeUpdate={handlePlayerTime}
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-white"><div className="text-center"><Play className="w-16 h-16 mx-auto mb-4 opacity-50" /><p>No video available</p></div></div>

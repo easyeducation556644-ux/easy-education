@@ -11,6 +11,7 @@ import {
   readCachedFooter,
   writeCachedFooter,
 } from "../lib/footerSettings"
+import { isRichHtml, sanitizeRichText } from "../lib/richText"
 
 const ICONS = {
   email: Mail,
@@ -61,21 +62,31 @@ export default function Footer() {
 
   return (
     <footer className="bg-card border-t border-border mt-auto">
-      <div className="container mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div className="container mx-auto px-4 py-6">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-6 md:flex md:flex-wrap md:justify-center md:gap-x-16 lg:gap-x-24">
           {/* Brand */}
-          <div>
-            <h3 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent mb-4">
-              {footer.brandName}
-            </h3>
+          <div className="col-span-2 md:max-w-xs">
+            {isRichHtml(footer.brandName) ? (
+              <div
+                className="text-xl font-bold mb-2 break-words"
+                dangerouslySetInnerHTML={{ __html: sanitizeRichText(footer.brandName) }}
+              />
+            ) : (
+              <h3 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent mb-2">
+                {footer.brandName}
+              </h3>
+            )}
             {footer.tagline && (
-              <p className="text-muted-foreground text-sm whitespace-pre-line">{footer.tagline}</p>
+              <div
+                className="text-muted-foreground text-sm break-words"
+                dangerouslySetInnerHTML={{ __html: sanitizeRichText(footer.tagline) }}
+              />
             )}
           </div>
 
           {/* Quick Links */}
           <div>
-            <h4 className="font-semibold mb-4">Quick Links</h4>
+            <h4 className="font-semibold mb-3">Quick Links</h4>
             <div className="flex flex-col gap-2">
               <Link to="/" className="text-muted-foreground hover:text-primary transition-colors text-sm">
                 Home
@@ -95,7 +106,7 @@ export default function Footer() {
           {/* Contact */}
           {footer.contacts.length > 0 && (
             <div>
-              <h4 className="font-semibold mb-4">Contact</h4>
+              <h4 className="font-semibold mb-3">Contact</h4>
               <div className="flex flex-col gap-2">
                 {footer.contacts.map((link, index) => (
                   <FooterLink key={`${link.url}-${index}`} link={link} />
@@ -107,7 +118,7 @@ export default function Footer() {
           {/* Follow Us */}
           {footer.socials.length > 0 && (
             <div>
-              <h4 className="font-semibold mb-4">Follow Us</h4>
+              <h4 className="font-semibold mb-3">Follow Us</h4>
               <div className="flex flex-col gap-2">
                 {footer.socials.map((link, index) => (
                   <FooterLink key={`${link.url}-${index}`} link={link} />
@@ -118,7 +129,7 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="mt-8 pt-8 pb-6 border-t border-border text-center text-muted-foreground text-sm space-y-1">
+      <div className="py-4 border-t border-border text-center text-muted-foreground text-xs sm:text-sm space-y-0.5">
         {footer.copyright && <p className="whitespace-pre-line">{footer.copyright}</p>}
         <p>
           Developed by: <a href="https://t.me/hermanoMayorBot">Hermano Mayor</a>
