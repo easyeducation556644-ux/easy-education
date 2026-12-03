@@ -20,6 +20,7 @@ import unpiratorPlaybackHandler from '../server/api-resources/unpirator-playback
 import restoreContentHandler from '../server/api-resources/restore-content.js'
 import channelRouterHandler from '../server/bot/channel-router.js'
 import courseEnrollmentCountHandler from '../server/api-resources/course-enrollment-count.js'
+import sitemapHandler from '../server/api-resources/sitemap.js'
 
 const APP_VERSION = 'v9.9'
 
@@ -51,6 +52,7 @@ export default async function versionHandler(req, res) {
   if (resource === 'unpirator-playback') return unpiratorPlaybackHandler(req, res)
   if (resource === 'restore-content') return restoreContentHandler(req, res)
   if (resource === 'course-enrollment-count') return courseEnrollmentCountHandler(req, res)
+  if (resource === 'sitemap') return sitemapHandler(req, res)
 
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
   res.setHeader('Pragma', 'no-cache')

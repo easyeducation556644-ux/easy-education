@@ -7,7 +7,7 @@ import { Search, TrendingUp, ArrowRight, BookOpen, Award, Infinity, LayoutGrid, 
 import CourseCard from "../components/CourseCard"
 import { collection, query, orderBy, getDocs, where } from "firebase/firestore"
 import { db } from "../lib/firebase"
-import { sortCategoriesByOrder } from "../lib/categoryOrder"
+import { getCategoryFamilyTitles, isTopLevelCategory, sortCategoriesByOrder } from "../lib/categoryOrder"
 import { getCourseCategories } from "../lib/courseCategories"
 import { useAuth } from "../contexts/AuthContext"
 import useEmblaCarousel from "embla-carousel-react"
@@ -89,12 +89,18 @@ export default function Home() {
     }
   }
 
+  const topCategories = useMemo(() => categories.filter(isTopLevelCategory), [categories])
+
   const categoryRows = useMemo(
     () =>
       categories
+        .filter(isTopLevelCategory)
         .map((category) => ({
           category,
-          courses: trendingCourses.filter((course) => getCourseCategories(course).includes(category.title)),
+          courses: trendingCourses.filter((course) => {
+            const family = getCategoryFamilyTitles(categories, category)
+            return getCourseCategories(course).some((title) => family.includes(title))
+          }),
         }))
         .filter((row) => row.courses.length > 0),
     [categories, trendingCourses],
@@ -209,7 +215,7 @@ export default function Home() {
       </section>
 
       {/* All Categories */}
-      {categories.length > 0 && (
+      {topCategories.length > 0 && (
         <section className="py-12 md:py-14 px-4 bg-muted/30">
           <div className="container mx-auto max-w-7xl">
             <div className="flex items-center gap-3 mb-8">
@@ -220,7 +226,7 @@ export default function Home() {
             </div>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-              {categories.map((category, index) => (
+              {topCategories.map((category, index) => (
                 <motion.div
                   key={category.id}
                   initial={{ opacity: 0, scale: 0.95 }}

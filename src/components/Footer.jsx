@@ -62,10 +62,10 @@ export default function Footer() {
 
   return (
     <footer className="bg-card border-t border-border mt-auto">
-      <div className="container mx-auto px-4 py-6">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-6 md:flex md:flex-wrap md:justify-center md:gap-x-16 lg:gap-x-24">
+      <div className="container mx-auto px-4 pt-8 pb-5">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-6 md:gap-8">
           {/* Brand */}
-          <div className="col-span-2 md:max-w-xs">
+          <div className="col-span-2 md:col-span-1">
             {isRichHtml(footer.brandName) ? (
               <div
                 className="text-xl font-bold mb-2 break-words"
@@ -129,7 +129,7 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="py-4 border-t border-border text-center text-muted-foreground text-xs sm:text-sm space-y-0.5">
+      <div className="py-4 border-t border-border text-center text-muted-foreground text-sm space-y-0.5">
         {footer.copyright && <p className="whitespace-pre-line">{footer.copyright}</p>}
         <p>
           Developed by: <a href="https://t.me/hermanoMayorBot">Hermano Mayor</a>

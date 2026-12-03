@@ -38,3 +38,15 @@ export const normalizeCategoryOrder = (categories) =>
     ...category,
     order: index,
   }))
+
+// Sub-categories are ordinary category docs with a `parentId` pointing at their parent.
+export const isTopLevelCategory = (category) => !category?.parentId
+
+export const getChildCategories = (categories, parentId) =>
+  sortCategoriesByOrder(categories.filter((category) => category.parentId && category.parentId === parentId))
+
+// Titles a parent category "covers" on the homepage rows: itself plus all of its sub-categories.
+export const getCategoryFamilyTitles = (categories, category) => [
+  category.title,
+  ...categories.filter((item) => item.parentId === category.id).map((item) => item.title),
+]

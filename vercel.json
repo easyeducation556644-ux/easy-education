@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/version?resource=sitemap"
+    },
+    {
       "source": "/api/course-enrollment-count",
       "destination": "/api/version?resource=course-enrollment-count"
     },

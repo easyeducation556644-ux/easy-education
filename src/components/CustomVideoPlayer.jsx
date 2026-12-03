@@ -13,6 +13,10 @@ import {
   RotateCcw,
   ChevronLeft,
   ChevronRight,
+  Check,
+  Gauge,
+  SlidersHorizontal,
+  PictureInPicture2,
 } from "lucide-react"
 import { getRumbleStreams } from "../lib/rumbleSource"
 
@@ -155,6 +159,8 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
   const [doubleTapCount, setDoubleTapCount] = useState({ left: 0, right: 0 })
   const [playbackRates, setPlaybackRates] = useState(DEFAULT_PLAYBACK_RATES)
   const [quality, setQuality] = useState("auto")
+  const [settingsView, setSettingsView] = useState("main")
+  const [miniPlayer, setMiniPlayer] = useState(false)
   const [hlsLevels, setHlsLevels] = useState([])
   const [sourceOverride, setSourceOverride] = useState(null)
   const [stageSize, setStageSize] = useState({ w: 0, h: 0 })
@@ -236,6 +242,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
     setHlsLevels([])
     setSourceOverride(null)
     setYtEnded(false)
+    setSettingsView("main")
     resumeTimeRef.current = 0
     pendingSeekRef.current = 0
     currentTimeRef.current = 0
@@ -327,6 +334,23 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
     const height = parseInt(label, 10)
     return height >= 720 ? "HD" : ""
   })()
+
+  // "Mini player": native videos use the browser's picture-in-picture window (floats in the
+  // corner of the screen, even over other apps); YouTube iframes dock to the page's corner.
+  const toggleMiniPlayer = async () => {
+    const video = videoRef.current
+    if (!isYouTube && video && document.pictureInPictureEnabled && !video.disablePictureInPicture) {
+      try {
+        if (document.pictureInPictureElement) await document.exitPictureInPicture()
+        else await video.requestPictureInPicture()
+        return
+      } catch {
+        // Fall back to the in-page mini player.
+      }
+    }
+    if (document.fullscreenElement) await document.exitFullscreen?.().catch(() => {})
+    setMiniPlayer((value) => !value)
+  }
 
   const getYouTubeId = (url) => {
     const match = url.match(YOUTUBE_REGEX)
@@ -1586,11 +1610,24 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
         }
       `}</style>
 
+      <div className={miniPlayer ? "relative w-full aspect-video rounded-xl bg-black/90 flex items-center justify-center" : "contents"}>
+      {miniPlayer && (
+        <button
+          type="button"
+          onClick={() => setMiniPlayer(false)}
+          className="flex flex-col items-center gap-2 text-white/80 hover:text-white text-sm"
+        >
+          <PictureInPicture2 className="w-10 h-10" />
+          ভিডিও কোণায় চলছে — এখানে ফিরিয়ে আনতে চাপুন
+        </button>
+      )}
       <div
         ref={containerRef}
         data-security-zone="video-player"
         className={`relative w-full aspect-video touch-none bg-black group rounded-xl overflow-hidden ${
           fullscreen ? "flex items-center justify-center" : ""
+        } ${
+          miniPlayer ? "!fixed bottom-4 right-4 z-[200] !w-[min(420px,calc(100vw-2rem))] shadow-2xl ring-1 ring-white/20" : ""
         }`}
         onMouseMove={resetControlsTimeout}
         onMouseLeave={handleMouseLeave}
@@ -1985,7 +2022,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                     <motion.button
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
-                      onClick={() => setShowSettings(!showSettings)}
+                      onClick={() => { setSettingsView("main"); setShowSettings(!showSettings) }}
                       className="text-white hover:text-red-500 transition-colors p-1"
                       aria-label="Settings"
                     >
@@ -2004,55 +2041,81 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                           initial={{ opacity: 0, y: 10, scale: 0.9 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: 10, scale: 0.9 }}
-                          className="absolute bottom-full right-0 mb-3 bg-black/95 backdrop-blur-xl rounded-xl p-3 min-w-[180px] max-h-[70vh] overflow-y-auto shadow-2xl border border-white/10"
+                          className="absolute bottom-full right-0 mb-3 bg-black/95 backdrop-blur-xl rounded-xl p-2 min-w-[200px] shadow-2xl border border-white/10"
                         >
-                          {qualityOptions.length > 0 && (
-                            <>
-                              <div className="text-white text-xs font-bold mb-2 px-2 text-gray-400">QUALITY</div>
-                              <div className="grid grid-cols-2 gap-1 mb-3">
-                                {qualityOptions.map((option) => (
-                                  <button
-                                    key={option.value}
-                                    type="button"
-                                    onClick={() => selectQuality(option.value)}
-                                    className={`px-2 py-1.5 text-sm rounded-lg transition-all ${
-                                      quality === option.value
-                                        ? "bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold"
-                                        : "text-white/80 hover:bg-white/10 hover:text-white"
-                                    }`}
-                                  >
-                                    {option.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </>
-                          )}
-                          <div className="text-white text-xs font-bold mb-2 px-2 text-gray-400">SPEED</div>
-                          <div className="space-y-1">
-                            {playbackRates.map((rate) => (
-                              <motion.button
-                                key={rate}
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.98 }}
-                                onClick={() => {
-                                  setPlaybackRate(rate)
-                                  if (isYouTube && playerRef.current) {
-                                    playerRef.current.setPlaybackRate(rate)
-                                  } else if (videoRef.current) {
-                                    videoRef.current.playbackRate = rate
-                                  }
-                                  setShowSettings(false)
-                                }}
-                                className={`w-full text-left px-3 py-2 text-sm rounded-lg transition-all ${
-                                  playbackRate === rate
-                                    ? "bg-gradient-to-r from-red-500 to-red-600 text-white font-semibold"
-                                    : "text-white/80 hover:bg-white/10 hover:text-white"
-                                }`}
+                          {settingsView === "main" ? (
+                            <div className="space-y-1">
+                              <button
+                                type="button"
+                                onClick={() => setSettingsView("speed")}
+                                className="w-full flex items-center justify-between gap-6 px-3 py-2.5 text-sm rounded-lg text-white hover:bg-white/10"
                               >
-                                {rate === 1 ? "Normal" : `${rate}x`}
-                              </motion.button>
-                            ))}
-                          </div>
+                                <span className="flex items-center gap-2"><Gauge className="w-4 h-4" /> Speed</span>
+                                <span className="flex items-center gap-1 text-white/60">
+                                  {playbackRate === 1 ? "Normal" : `${playbackRate}x`}
+                                  <ChevronRight className="w-4 h-4" />
+                                </span>
+                              </button>
+                              {qualityOptions.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSettingsView("quality")}
+                                  className="w-full flex items-center justify-between gap-6 px-3 py-2.5 text-sm rounded-lg text-white hover:bg-white/10"
+                                >
+                                  <span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4" /> Quality</span>
+                                  <span className="flex items-center gap-1 text-white/60">
+                                    {qualityOptions.find((option) => option.value === quality)?.label || "Auto"}
+                                    <ChevronRight className="w-4 h-4" />
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div>
+                              <button
+                                type="button"
+                                onClick={() => setSettingsView("main")}
+                                className="w-full flex items-center gap-2 px-2 py-2 mb-1 text-sm font-semibold text-white border-b border-white/10"
+                              >
+                                <ChevronLeft className="w-4 h-4" />
+                                {settingsView === "speed" ? "Speed" : "Quality"}
+                              </button>
+                              <div className="space-y-0.5 max-h-[45vh] overflow-y-auto">
+                                {(settingsView === "speed"
+                                  ? playbackRates.map((rate) => ({ value: rate, label: rate === 1 ? "Normal" : `${rate}x` }))
+                                  : qualityOptions
+                                ).map((option) => {
+                                  const active = settingsView === "speed" ? playbackRate === option.value : quality === option.value
+                                  return (
+                                    <button
+                                      key={String(option.value)}
+                                      type="button"
+                                      onClick={() => {
+                                        if (settingsView === "speed") {
+                                          const rate = option.value
+                                          setPlaybackRate(rate)
+                                          if (isYouTube && playerRef.current) {
+                                            playerRef.current.setPlaybackRate(rate)
+                                          } else if (videoRef.current) {
+                                            videoRef.current.playbackRate = rate
+                                          }
+                                          setShowSettings(false)
+                                        } else {
+                                          selectQuality(option.value)
+                                        }
+                                      }}
+                                      className={`w-full flex items-center gap-2 px-3 py-2 text-sm rounded-lg transition-all ${
+                                        active ? "text-white font-semibold bg-white/10" : "text-white/80 hover:bg-white/10 hover:text-white"
+                                      }`}
+                                    >
+                                      <Check className={`w-4 h-4 ${active ? "opacity-100 text-red-500" : "opacity-0"}`} />
+                                      {option.label}
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          )}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -2061,7 +2124,21 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                   <motion.button
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}
-                    onClick={handleFullscreen}
+                    onClick={toggleMiniPlayer}
+                    className={`transition-colors p-1 ${miniPlayer ? "text-red-500" : "text-white hover:text-red-500"}`}
+                    aria-label="Mini player"
+                    title="Mini player (কোণায় ছোট করে চালান)"
+                  >
+                    <PictureInPicture2 className="w-5 h-5" />
+                  </motion.button>
+
+                  <motion.button
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => {
+                      setMiniPlayer(false)
+                      handleFullscreen()
+                    }}
                     className="text-white hover:text-red-500 transition-colors p-1"
                     aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
                   >
@@ -2072,6 +2149,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
             </div>
           </>
         )}
+      </div>
       </div>
     </>
   )

@@ -10,6 +10,8 @@ import {
   ImageIcon,
   ArrowUp,
   ArrowDown,
+  ArrowLeft,
+  FolderTree,
 } from "lucide-react"
 import {
   collection,
@@ -35,6 +37,8 @@ export default function ManageCategories() {
   const [editingCategory, setEditingCategory] = useState(null)
   const [uploading, setUploading] = useState(false)
   const [savingOrder, setSavingOrder] = useState(false)
+  // null = top-level categories; otherwise the id of the parent whose sub-categories are shown.
+  const [viewParentId, setViewParentId] = useState(null)
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: "", message: "", onConfirm: () => {} })
   const [formData, setFormData] = useState({
     title: "",
@@ -122,6 +126,7 @@ export default function ManageCategories() {
       } else {
         await addDoc(collection(db, "categories"), {
           ...formData,
+          ...(viewParentId ? { parentId: viewParentId } : {}),
           order: categories.length,
           createdAt: serverTimestamp(),
         })
@@ -158,6 +163,14 @@ export default function ManageCategories() {
   }
 
   const handleDelete = async (id) => {
+    if (categories.some((category) => category.parentId === id)) {
+      toast({
+        variant: "error",
+        title: "Sub-categories আছে",
+        description: "আগে এই ক্যাটাগরির ভেতরের সাব-ক্যাটাগরিগুলো মুছুন বা সরান।",
+      })
+      return
+    }
     setConfirmDialog({
       isOpen: true,
       title: "Delete Category",
@@ -187,24 +200,22 @@ export default function ManageCategories() {
   const handleMoveCategory = async (categoryId, direction) => {
     if (savingOrder) return
 
-    const currentIndex = categories.findIndex(
-      (category) => category.id === categoryId,
-    )
+    const siblings = visibleCategories
+    const currentIndex = siblings.findIndex((category) => category.id === categoryId)
     const targetIndex = currentIndex + direction
-    if (
-      currentIndex < 0 ||
-      targetIndex < 0 ||
-      targetIndex >= categories.length
-    ) {
+    if (currentIndex < 0 || targetIndex < 0 || targetIndex >= siblings.length) {
       return
     }
 
+    // Swap the two siblings' places in the global order, then renumber everything 0..n.
+    const otherId = siblings[targetIndex].id
     const reordered = [...categories]
+    const a = reordered.findIndex((category) => category.id === categoryId)
+    const b = reordered.findIndex((category) => category.id === otherId)
+    ;[reordered[a], reordered[b]] = [reordered[b], reordered[a]]
     const previousOrderById = new Map(
       categories.map((category) => [category.id, category.order]),
     )
-    const [movedCategory] = reordered.splice(currentIndex, 1)
-    reordered.splice(targetIndex, 0, movedCategory)
     const normalized = reordered.map((category, index) => ({
       ...category,
       order: index,
@@ -242,13 +253,32 @@ export default function ManageCategories() {
     }
   }
 
+  const viewParent = viewParentId ? categories.find((category) => category.id === viewParentId) : null
+  const visibleCategories = categories.filter((category) => (category.parentId || null) === (viewParentId || null))
+  const childCount = (id) => categories.filter((category) => category.parentId === id).length
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Manage Categories</h1>
+          {viewParent && (
+            <button
+              type="button"
+              onClick={() => {
+                setViewParentId(null)
+                setShowForm(false)
+                setEditingCategory(null)
+              }}
+              className="mb-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
+            >
+              <ArrowLeft className="w-4 h-4" /> All categories
+            </button>
+          )}
+          <h1 className="text-2xl font-bold">{viewParent ? `${viewParent.title} › Sub-categories` : "Manage Categories"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Use the arrow buttons to control the category order on the homepage.
+            {viewParent
+              ? "এই ক্যাটাগরিতে ঢুকলে এই সাব-ক্যাটাগরিগুলো দেখাবে। কোর্সে সাব-ক্যাটাগরি সিলেক্ট করলে কোর্সটা এখানে চলে আসবে।"
+              : "Use the arrow buttons to control the category order on the homepage."}
           </p>
         </div>
         <button
@@ -262,7 +292,7 @@ export default function ManageCategories() {
           className="flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground transition-colors hover:bg-primary/90 sm:shrink-0"
         >
           <Plus className="w-4 h-4" />
-          Add Category
+          {viewParent ? "Add Sub-category" : "Add Category"}
         </button>
       </div>
 
@@ -272,7 +302,7 @@ export default function ManageCategories() {
           animate={{ opacity: 1, y: 0 }}
           className="bg-card border border-border rounded-xl p-6"
         >
-          <h2 className="text-xl font-semibold mb-4">{editingCategory ? "Edit Category" : "Add New Category"}</h2>
+          <h2 className="text-xl font-semibold mb-4">{editingCategory ? "Edit Category" : viewParent ? `Add Sub-category to ${viewParent.title}` : "Add New Category"}</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-2">Title</label>
@@ -353,9 +383,9 @@ export default function ManageCategories() {
         <div className="text-center py-12">
           <Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" />
         </div>
-      ) : categories.length > 0 ? (
+      ) : visibleCategories.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {categories.map((category, index) => (
+          {visibleCategories.map((category, index) => (
             <motion.div
               key={category.id}
               initial={{ opacity: 0, scale: 0.9 }}
@@ -404,7 +434,7 @@ export default function ManageCategories() {
                       type="button"
                       onClick={() => handleMoveCategory(category.id, 1)}
                       disabled={
-                        savingOrder || index === categories.length - 1
+                        savingOrder || index === visibleCategories.length - 1
                       }
                       className="rounded-lg border border-border p-2 transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-35"
                       aria-label={`Move ${category.title} down`}
@@ -414,6 +444,21 @@ export default function ManageCategories() {
                     </button>
                   </div>
                 </div>
+                {!viewParentId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewParentId(category.id)
+                      setShowForm(false)
+                      setEditingCategory(null)
+                      setFormData({ title: "", imageURL: "" })
+                    }}
+                    className="mb-2 w-full px-4 py-2 border border-border hover:bg-muted rounded-lg transition-colors flex items-center justify-center gap-2 text-sm"
+                  >
+                    <FolderTree className="w-4 h-4" />
+                    Sub-categories ({childCount(category.id)})
+                  </button>
+                )}
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleEdit(category)}
@@ -437,7 +482,9 @@ export default function ManageCategories() {
       ) : (
         <div className="text-center py-12 bg-card border border-border rounded-xl">
           <ImageIcon className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
-          <p className="text-muted-foreground">No categories yet. Create your first category!</p>
+          <p className="text-muted-foreground">
+            {viewParent ? "এখনো কোনো সাব-ক্যাটাগরি নেই। উপরের Add Sub-category দিয়ে যোগ করুন।" : "No categories yet. Create your first category!"}
+          </p>
         </div>
       )}
 

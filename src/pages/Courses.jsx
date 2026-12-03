@@ -1,15 +1,16 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { useLocation, useSearchParams } from "react-router-dom"
+import { Link, useLocation, useSearchParams } from "react-router-dom"
 import { motion } from "framer-motion"
-import { BookOpen, ChevronLeft, ChevronRight, LayoutGrid, Search } from "lucide-react"
+import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, LayoutGrid, Search } from "lucide-react"
 import CourseCard from "../components/CourseCard"
 import { collection, getDocs, query, where } from "firebase/firestore"
 import { db } from "../lib/firebase"
 import { useAuth } from "../contexts/AuthContext"
 import { getCourseCategories } from "../lib/courseCategories"
 import { readViewSnapshot, writeViewSnapshot } from "../lib/viewSnapshotCache"
+import { getChildCategories, sortCategoriesByOrder } from "../lib/categoryOrder"
 
 const COURSES_PER_PAGE = 20
 const CATALOG_VIEW_KEY = "courses:global-catalog:v1"
@@ -49,6 +50,33 @@ export default function Courses() {
   const [catalog, setCatalog] = useState(() => readViewSnapshot(CATALOG_VIEW_KEY)?.courses || null)
   const [bundleIds, setBundleIds] = useState(() => new Set())
   const [cacheRevision, setCacheRevision] = useState(0)
+  const [categoryDocs, setCategoryDocs] = useState(() => readViewSnapshot("courses:categories:v1")?.categories || [])
+
+  useEffect(() => {
+    let cancelled = false
+    getDocs(collection(db, "categories"))
+      .then((snapshot) => {
+        if (cancelled) return
+        const all = sortCategoriesByOrder(snapshot.docs.map((item) => ({ id: item.id, ...item.data() })))
+        setCategoryDocs(all)
+        writeViewSnapshot("courses:categories:v1", { categories: all })
+      })
+      .catch((error) => console.error("Error loading categories:", error))
+    return () => { cancelled = true }
+  }, [])
+
+  const currentCategory = useMemo(
+    () => categoryDocs.find((item) => item.title === category) || null,
+    [categoryDocs, category],
+  )
+  const subCategories = useMemo(
+    () => (currentCategory ? getChildCategories(categoryDocs, currentCategory.id) : []),
+    [categoryDocs, currentCategory],
+  )
+  const parentCategory = useMemo(
+    () => (currentCategory?.parentId ? categoryDocs.find((item) => item.id === currentCategory.parentId) || null : null),
+    [categoryDocs, currentCategory],
+  )
 
   // Links from older code pass the filter through router state; move it into the URL.
   useEffect(() => {
@@ -111,10 +139,30 @@ export default function Courses() {
     return catalog
       .filter((course) => isAdmin || course.publishStatus !== "draft")
       .filter((course) => course.courseFormat !== "bundle" || !bundleIds.has(course.id))
-      .filter((course) => !category || getCourseCategories(course).includes(category))
+      .filter((course) => {
+        if (!category) return true
+        const titles = getCourseCategories(course)
+        if (!titles.includes(category)) {
+          // While searching inside a parent, also search its sub-categories' courses.
+          return Boolean(searchQuery.trim()) && subCategories.some((child) => titles.includes(child.title))
+        }
+        // A parent with sub-categories lists only the courses not already filed under one of them.
+        if (subCategories.length > 0 && !searchQuery.trim()) {
+          return !subCategories.some((child) => titles.includes(child.title))
+        }
+        return true
+      })
       .filter((course) => matchesSearch(course, searchQuery))
       .sort((a, b) => createdAtMillis(b) - createdAtMillis(a))
-  }, [catalog, isAdmin, bundleIds, category, searchQuery])
+  }, [catalog, isAdmin, bundleIds, category, searchQuery, subCategories])
+
+  const showSubCategories = subCategories.length > 0 && !searchQuery.trim()
+  const openCategory = (title) => {
+    const next = new URLSearchParams()
+    next.set("category", title)
+    setSearchParams(next)
+    window.scrollTo({ top: 0 })
+  }
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / COURSES_PER_PAGE))
   const page = Math.min(requestedPage, totalPages)
@@ -142,6 +190,14 @@ export default function Courses() {
     <div className="min-h-screen py-8 md:py-12 px-4 md:px-6">
       <div className="container mx-auto max-w-7xl">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-6 md:mb-8">
+          {parentCategory && (
+            <Link
+              to={`/courses?category=${encodeURIComponent(parentCategory.title)}`}
+              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary mb-3"
+            >
+              <ArrowLeft className="w-4 h-4" /> {parentCategory.title}
+            </Link>
+          )}
           <h1 className="text-3xl md:text-4xl font-bold mb-2 flex items-center gap-3">
             <LayoutGrid className="w-7 h-7 text-primary flex-shrink-0" />
             {category || "All Courses"}
@@ -161,6 +217,41 @@ export default function Courses() {
             />
           </div>
         </div>
+
+        {showSubCategories && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-10">
+            {subCategories.map((child, index) => (
+              <motion.button
+                key={child.id}
+                type="button"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: index * 0.04 }}
+                onClick={() => openCategory(child.title)}
+                className="w-full text-left bg-card border border-slate-300 dark:border-border rounded-lg overflow-hidden shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:border-primary hover:-translate-y-1 hover:shadow-lg transition-all duration-300 group"
+              >
+                <div className="aspect-video bg-gradient-to-br from-primary/20 to-secondary/20 relative overflow-hidden">
+                  {child.imageURL ? (
+                    <img src={child.imageURL} alt={child.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-secondary/10 p-4">
+                      <span className="text-center font-bold text-lg md:text-xl bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                        {child.title}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="p-3 border-t border-slate-200 dark:border-border">
+                  <h3 className="text-sm md:text-base font-semibold text-center group-hover:text-primary transition-colors">{child.title}</h3>
+                </div>
+              </motion.button>
+            ))}
+          </div>
+        )}
+
+        {showSubCategories && !loading && filtered.length > 0 && (
+          <h2 className="text-xl font-bold mb-3">অন্যান্য কোর্স</h2>
+        )}
 
         {!loading && filtered.length > 0 && (
           <div className="mb-5 text-sm text-muted-foreground">
@@ -210,7 +301,7 @@ export default function Courses() {
               </div>
             )}
           </>
-        ) : (
+        ) : showSubCategories ? null : (
           <div className="text-center py-12">
             <BookOpen className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-lg font-semibold mb-2">No courses found</h3>

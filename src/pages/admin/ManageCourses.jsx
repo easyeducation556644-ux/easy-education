@@ -925,8 +925,12 @@ export default function ManageCourses() {
                     <div>
                       <label className="block text-sm font-medium mb-1.5">Categories</label>
                       <div className="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-border bg-input p-3 sm:grid-cols-2">
-                        {categories.map((cat) => (
-                          <label key={cat.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                        {categories
+                          .filter((cat) => !cat.parentId)
+                          .flatMap((parent) => [parent, ...categories.filter((cat) => cat.parentId === parent.id)])
+                          .concat(categories.filter((cat) => cat.parentId && !categories.some((parent) => parent.id === cat.parentId)))
+                          .map((cat) => (
+                          <label key={cat.id} className={`flex cursor-pointer items-center gap-2 text-sm ${cat.parentId ? "pl-4" : ""}`}>
                             <input
                               type="checkbox"
                               checked={formData.categories.includes(cat.title)}
@@ -938,7 +942,7 @@ export default function ManageCourses() {
                               }}
                               className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                             />
-                            <span>{cat.title}</span>
+                            <span>{cat.parentId ? `↳ ${cat.title}` : cat.title}</span>
                           </label>
                         ))}
                       </div>
