@@ -626,7 +626,10 @@ function PlayerCore({ url, onNext, onPrevious, forceProvider, streamType, poster
     let cancelled = false
 
     if (streamType === "hls" || activeUrl.includes(".m3u8")) {
-      if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      // Prefer hls.js wherever Media Source Extensions exist (desktop Chrome now reports native
+      // HLS as "maybe" but fails on cross-origin playlists); native HLS is only the iOS fallback.
+      const hasMse = typeof window !== "undefined" && Boolean(window.MediaSource || window.ManagedMediaSource)
+      if (!hasMse && video.canPlayType("application/vnd.apple.mpegurl")) {
         video.src = activeUrl
         video.play().catch(() => {
           // Autoplay failed, user interaction needed
