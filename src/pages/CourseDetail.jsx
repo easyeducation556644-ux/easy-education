@@ -468,7 +468,7 @@ export default function CourseDetail() {
                           {videoId ? (
                             <iframe
                               className="w-full h-full"
-                              src={`https://www.youtube.com/embed/${videoId}`}
+                              src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1`}
                               title={selectedDemoVideo.title}
                               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                               allowFullScreen

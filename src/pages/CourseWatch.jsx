@@ -440,16 +440,22 @@ export default function CourseWatch() {
           </div>
 
           <div className="bg-card border border-border rounded-lg sm:rounded-xl p-4 sm:p-6 shadow-lg">
-            <div className="flex items-start justify-between gap-4 mb-3">
-              <h1 className="text-xl sm:text-2xl font-bold flex-1">{currentClass?.title || "Select a class to watch"}</h1>
-              {viewCount > 0 && <div className="flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full"><Eye className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-semibold text-muted-foreground">{viewCount}</span></div>}
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-6">
+              {/* Left: only the title and (when set) the topic */}
+              <div className="min-w-0 flex-1">
+                <h1 className="text-xl sm:text-2xl font-bold break-words">{currentClass?.title || "Select a class to watch"}</h1>
+                {currentClass?.topic && <p className="mt-2 text-base sm:text-lg text-muted-foreground font-medium">{currentClass.topic}</p>}
+              </div>
+              {/* Right: views, with the class details underneath */}
+              {currentClass && (
+                <div className="flex flex-row flex-wrap sm:flex-col items-center sm:items-end gap-x-4 gap-y-1.5 sm:shrink-0 text-sm text-muted-foreground">
+                  {viewCount > 0 && <div className="flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full"><Eye className="w-4 h-4" /><span className="font-semibold">{viewCount}</span></div>}
+                  {currentClass.duration && <div className="flex items-center gap-2"><Clock className="w-4 h-4" /><span>Duration: {currentClass.duration}</span></div>}
+                  <div className="flex items-center gap-2"><CalendarClock className="w-4 h-4" /><span>Uploaded: {formatUploadTime(currentClass.createdAt)}</span></div>
+                </div>
+              )}
             </div>
-            {currentClass?.topic && <p className="mb-4 text-base sm:text-lg text-muted-foreground font-medium">{currentClass.topic}</p>}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-4">
-              {currentClass?.duration && <div className="flex items-center gap-2"><Clock className="w-4 h-4 text-muted-foreground" /><span className="text-sm text-muted-foreground">Duration: {currentClass.duration}</span></div>}
-              {currentClass && <div className="flex items-center gap-2"><CalendarClock className="w-4 h-4 text-muted-foreground" /><span className="text-sm text-muted-foreground">Uploaded: {formatUploadTime(currentClass.createdAt)}</span></div>}
-            </div>
-            {currentUser && currentClass && <ClassReactions classId={currentClass.id} currentUser={currentUser} />}
+            {currentUser && currentClass && <div className="mt-4 pt-3 border-t border-border"><ClassReactions classId={currentClass.id} currentUser={currentUser} /></div>}
           </div>
 
           {Array.isArray(currentClass?.resourceLinks) && currentClass.resourceLinks.length > 0 && (

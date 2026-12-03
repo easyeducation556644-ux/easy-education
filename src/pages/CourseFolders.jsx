@@ -192,7 +192,7 @@ export default function CourseFolders() {
 
   return (
     <div className="min-h-screen bg-background">
-      <div className="container mx-auto max-w-6xl px-4 py-6">
+      <div className="container mx-auto max-w-7xl px-4 py-6">
         <div className="mb-6">
           <button onClick={handleBack} className="flex items-center gap-2 text-primary hover:text-primary/80 mb-4">
             <ArrowLeft className="w-5 h-5" />Back
@@ -223,7 +223,7 @@ export default function CourseFolders() {
         ) : (
           <>
             {(shownFolders.length > 0 || (!folderId && archivedCount > 0)) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 mb-8">
                 {shownFolders.map((folder, index) => {
                   const count = folderCounts.get(folder.id) || 0
                   const hasImage = folder.imageUrl && !imageErrors[`folder:${folder.id}`]
@@ -243,8 +243,8 @@ export default function CourseFolders() {
                           <Folder className="w-16 h-16 text-primary fill-primary/20" />
                         )}
                       </div>
-                      <div className="p-4 sm:p-5">
-                        <h3 className="text-lg font-bold line-clamp-2 group-hover:text-primary">{folder.title}</h3>
+                      <div className="p-4">
+                        <h3 className="text-base font-bold line-clamp-2 group-hover:text-primary">{folder.title}</h3>
                         <p className="text-xs text-muted-foreground mt-1">{count} class{count === 1 ? "" : "es"}</p>
                       </div>
                     </motion.button>
@@ -258,7 +258,7 @@ export default function CourseFolders() {
                     className="group h-full flex flex-col justify-start items-stretch bg-card border border-border rounded-xl overflow-hidden text-left hover:border-primary/50 hover:shadow-lg transition-all"
                   >
                     <div className="w-full aspect-video bg-orange-500/10 flex items-center justify-center"><Archive className="w-14 h-14 text-orange-500" /></div>
-                    <div className="p-4 sm:p-5">
+                    <div className="p-4">
                       <h3 className="text-lg font-bold group-hover:text-primary">Archive</h3>
                       <p className="text-xs text-muted-foreground mt-1">{archivedCount} class{archivedCount === 1 ? "" : "es"}</p>
                     </div>
@@ -268,7 +268,7 @@ export default function CourseFolders() {
             )}
 
             {shownClasses.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                 {shownClasses.map((cls, index) => (
                   <motion.button
                     key={cls.id}
@@ -285,8 +285,8 @@ export default function CourseFolders() {
                         <div className="w-full h-full flex items-center justify-center bg-primary/10 group-hover:bg-primary/20"><Play className="w-12 h-12 fill-current text-primary" /></div>
                       )}
                     </div>
-                    <div className="relative p-6 flex-1 flex flex-col">
-                      <h3 className="text-lg font-bold mb-3 line-clamp-2 group-hover:text-primary">{cls.title}</h3>
+                    <div className="relative p-4 flex-1 flex flex-col">
+                      <h3 className="text-base font-bold mb-2 line-clamp-2 group-hover:text-primary">{cls.title}</h3>
                       {arrayValue(cls.teacherName).length > 0 && <div className="mb-2 text-sm text-muted-foreground truncate">{arrayValue(cls.teacherName).join(", ")}</div>}
                       {Array.isArray(cls.resourceLinks) && cls.resourceLinks.length > 0 && (
                         <div className="mt-auto pt-3 space-y-1">

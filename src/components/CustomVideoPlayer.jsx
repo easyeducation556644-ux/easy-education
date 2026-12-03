@@ -341,6 +341,8 @@ export default function CustomVideoPlayer({ url, onNext, onPrevious }) {
         if (cancelled || !youtubeContainerRef.current) return
 
         youtubePlayer = new YT.Player(youtubeContainerRef.current, {
+          // Privacy-enhanced (no-cookie) host: no YouTube cookies, and fewer download-manager hooks.
+          host: "https://www.youtube-nocookie.com",
           width: "100%",
           height: "100%",
           videoId,

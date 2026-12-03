@@ -1,6 +1,8 @@
-import { useEffect, useRef } from "react"
-import { collection, doc, serverTimestamp, setDoc } from "firebase/firestore"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { onAuthStateChanged } from "firebase/auth"
+import { collection, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore"
 import { auth, db } from "../lib/firebase"
+import CopyrightWarning from "./CopyrightWarning"
 
 const CLIENT_COOLDOWN_MS = 2 * 60 * 1000
 const DEVTOOLS_GAP_THRESHOLD = 220
@@ -16,9 +18,63 @@ const getShortcutLabel = (event) => {
   return [...modifiers, event.key].join("+")
 }
 
+const DEBUGGER_PAUSE_MS = 80
+const DEVTOOLS_CHECK_MS = 1500
+
+const isMobileDevice = () =>
+  typeof window !== "undefined" &&
+  (window.screen.width < 800 || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || Boolean(window.EasyEducationNative))
+
+// A debugger statement only pauses when developer tools are open, so a long pause means they are.
+// Unlike window-size checks this is not fooled by browser side panels.
+const devtoolsPaused = () => {
+  const started = performance.now()
+  try {
+    new Function("debugger")()
+  } catch {
+    return false
+  }
+  return performance.now() - started > DEBUGGER_PAUSE_MS
+}
+
+const isTypingTarget = (target) =>
+  Boolean(target?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]'))
+
 export default function SecurityMonitor() {
   const cooldownsRef = useRef(new Map())
   const devtoolsOpenRef = useRef(false)
+  const exemptRef = useRef(false) // admins may use developer tools
+  const [authResolved, setAuthResolved] = useState(false)
+  const [exempt, setExempt] = useState(false)
+  const [warningOpen, setWarningOpen] = useState(false)
+
+  useEffect(() => onAuthStateChanged(auth, async (user) => {
+    let admin = false
+    if (user) {
+      try {
+        const profile = await getDoc(doc(db, "users", user.uid))
+        admin = profile.exists() && profile.data()?.role === "admin"
+      } catch {
+        admin = false
+      }
+    }
+    exemptRef.current = admin
+    setExempt(admin)
+    setAuthResolved(true)
+  }), [])
+
+  const showWarning = useCallback(() => {
+    if (!exemptRef.current) setWarningOpen(true)
+  }, [])
+
+  // Developer tools check for students and visitors on desktop.
+  useEffect(() => {
+    if (!authResolved || exempt || isMobileDevice()) return undefined
+    const timer = window.setInterval(() => {
+      if (devtoolsPaused()) setWarningOpen(true)
+    }, DEVTOOLS_CHECK_MS)
+    return () => window.clearInterval(timer)
+  }, [authResolved, exempt])
 
   useEffect(() => {
     let disposed = false
@@ -89,12 +145,19 @@ export default function SecurityMonitor() {
           shortcut: getShortcutLabel(event),
         })
       }
+      if ((devtoolsShortcut || viewSourceShortcut) && !exemptRef.current) {
+        event.preventDefault()
+        event.stopPropagation()
+        showWarning()
+      }
     }
 
     const handleContextMenu = (event) => {
       if (event.target.closest?.('[data-security-zone="video-player"]')) {
         reportEvent("video_context_menu", "video_context_menu")
       }
+      // Right-click menu (with "Inspect") is off for students, except in text boxes.
+      if (!exemptRef.current && !isTypingTarget(event.target)) event.preventDefault()
     }
 
     const checkDevtoolsGap = () => {
@@ -134,7 +197,13 @@ export default function SecurityMonitor() {
       window.clearTimeout(initialCheck)
       window.clearInterval(periodicCheck)
     }
-  }, [])
+  }, [showWarning])
 
-  return null
+  const tryReturn = () => {
+    if (!isMobileDevice() && devtoolsPaused()) return false
+    setWarningOpen(false)
+    return true
+  }
+
+  return <CopyrightWarning open={warningOpen && !exempt} onReturn={tryReturn} />
 }
