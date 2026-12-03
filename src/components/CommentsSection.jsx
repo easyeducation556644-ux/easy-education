@@ -215,7 +215,7 @@ function CommentItem({ comment, me, currentUser, isAdmin, onReply, onDelete, onO
 
           <div className="flex items-center gap-3 mt-0.5 px-3 text-xs text-muted-foreground">
             <span title={millis ? new Date(millis).toLocaleString() : ""}>{millis ? formatDistanceToNow(new Date(millis), { addSuffix: true }) : "Just now"}</span>
-            <ClassReactions classId={`comment:${comment.id}`} currentUser={currentUser} compact />
+            <ClassReactions classId={`comment_${comment.id}`} currentUser={currentUser} compact />
             {depth < 6 && <button onClick={() => setReplying((open) => !open)} className="font-semibold hover:underline">Reply</button>}
           </div>
 

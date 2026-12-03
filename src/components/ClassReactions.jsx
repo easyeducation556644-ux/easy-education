@@ -126,7 +126,7 @@ function ReactorsModal({ reactors, initialTab, onClose }) {
   )
 }
 
-// classId is the reaction target: a class id, or `comment:<commentId>` for a comment.
+// classId is the reaction target: a class id, or `comment_<commentId>` for a comment.
 // One click gives the default reaction (Love); hover or long-press opens all five.
 export default function ClassReactions({ classId, currentUser, compact = false, defaultType = "love" }) {
   const [reactors, setReactors] = useState([])
