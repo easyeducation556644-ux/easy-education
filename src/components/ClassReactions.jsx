@@ -39,7 +39,7 @@ function ReactionIcon({ reaction, size = 20, animated = false, className = "" })
       height={size}
       draggable={false}
       onError={() => setFailed(true)}
-      className={`select-none ${className}`}
+      className={`select-none shrink-0 max-w-none ${className}`}
       style={{ width: size, height: size }}
     />
   )
@@ -262,7 +262,7 @@ export default function ClassReactions({ classId, currentUser, compact = false, 
     <AnimatePresence>
       {pickerOpen && (
         <motion.div
-          className={`absolute bottom-full left-0 mb-2 z-30 flex items-end gap-1 sm:gap-1.5 rounded-full bg-card border border-border shadow-2xl ${compact ? "px-1.5 py-1" : "px-2 py-1.5"}`}
+          className={`absolute bottom-full left-0 mb-2 z-30 w-max flex flex-nowrap items-end gap-1 sm:gap-1.5 rounded-full bg-card border border-border shadow-2xl ${compact ? "px-1.5 py-1" : "px-2 py-1.5"}`}
           initial={{ opacity: 0, y: 10, scale: 0.9 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 6, scale: 0.95 }}
@@ -274,7 +274,7 @@ export default function ClassReactions({ classId, currentUser, compact = false, 
               type="button"
               aria-label={reaction.label}
               onClick={() => react(myReaction === reaction.type ? null : reaction.type)}
-              className="group relative rounded-full p-0.5"
+              className="group relative shrink-0 rounded-full p-0.5"
               initial={{ opacity: 0, y: 14, scale: 0.4 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ delay: index * 0.035, type: "spring", stiffness: 520, damping: 22 }}
