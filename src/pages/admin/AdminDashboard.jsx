@@ -27,6 +27,7 @@ import {
   Gift,
   Layers3,
   Monitor,
+  PlayCircle,
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { collection, query, where, onSnapshot } from "firebase/firestore"
@@ -39,6 +40,7 @@ import ManageUdvash from "./ManageUdvash"
 import ManageCourses from "./ManageCourses"
 import ManageClasses from "./ManageClasses"
 import FolderPresets from "./FolderPresets"
+import TutorialVideos from "./TutorialVideos"
 import ManageClassGroups from "./ManageClassGroups"
 import ManageAnnouncements from "./ManageAnnouncements"
 import ManageCoupons from "./ManageCoupons"
@@ -113,6 +115,7 @@ export default function AdminDashboard() {
 
   const canReadNotifications = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.NOTIFICATIONS)
   const canManageClasses = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.CLASSES)
+  const canManageCourses = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.COURSES)
 
   useEffect(() => {
     if (!canReadNotifications) {
@@ -145,6 +148,14 @@ export default function AdminDashboard() {
       description: "Saved folder trees (e.g. Physics → Chapter 1) to add to a course in one click.",
       icon: FolderTree,
     }] : []),
+    ...(canManageCourses ? [{
+      id: "__tutorial-videos",
+      label: "Tutorial Videos",
+      name: "Tutorial Videos",
+      path: "/admin/tutorial-videos",
+      description: "How-to videos shown first in every course's Demo Videos.",
+      icon: PlayCircle,
+    }] : []),
     ...(fullAdmin ? [{
       id: "__udvash",
       label: "Udvash",
@@ -162,6 +173,7 @@ export default function AdminDashboard() {
   const visibleNavItems = navItems.filter((item) => {
     if (item.id === "__trials") return fullAdmin
     if (item.id === "__class-groups" || item.id === "__folder-presets") return canManageClasses
+    if (item.id === "__tutorial-videos") return canManageCourses
     return item.fullAdminOnly ? fullAdmin : hasAdminPermission(userProfile, item.id)
   })
   const currentPage =
@@ -231,6 +243,7 @@ export default function AdminDashboard() {
               <Route path="categories" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CATEGORIES}><ManageCategories /></AdminRoute>} />
               <Route path="courses" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.COURSES}><ManageCourses /></AdminRoute>} />
               <Route path="classes" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASSES}><ManageClasses /></AdminRoute>} />
+              <Route path="tutorial-videos" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.COURSES}><TutorialVideos /></AdminRoute>} />
               <Route path="folder-presets" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASSES}><FolderPresets /></AdminRoute>} />
               <Route path="class-groups" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASSES}><ManageClassGroups /></AdminRoute>} />
               <Route path="class-comments" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.CLASS_COMMENTS}><ClassComments /></AdminRoute>} />

@@ -4,15 +4,17 @@ import { useState, useEffect } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import { Play, BookOpen, Clock, Users, Tag, Check, AlertCircle, Video, MessageCircle } from "lucide-react"
-import { doc, getDoc, collection, query, where, getDocs, getCountFromServer } from "firebase/firestore"
+import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore"
+import { TUTORIAL_VIDEOS_DOC } from "../lib/tutorialVideos"
 import { db } from "../lib/firebase"
 import { useAuth } from "../contexts/AuthContext"
 import { useCart } from "../contexts/CartContext"
 import { isFirebaseId } from "../lib/slug"
 import { courseContentPath } from "../lib/classFolders"
 
-const ENROLLMENT_COUNT_TTL_MS = 30 * 60 * 1000
-const ENROLLMENT_COUNT_PREFIX = "ee_course_enrollment_count_v1:"
+const ENROLLMENT_COUNT_TTL_MS = 5 * 60 * 1000
+// v2: counts now come from the server (v1 values were often 0 for students).
+const ENROLLMENT_COUNT_PREFIX = "ee_course_enrollment_count_v2:"
 
 function readCachedEnrollmentCount(courseId) {
   if (typeof localStorage === "undefined" || !courseId) return null
@@ -50,8 +52,23 @@ export default function CourseDetail() {
   const [teachers, setTeachers] = useState([])
   const [selectedDemoVideo, setSelectedDemoVideo] = useState(null)
   const [enrolledCount, setEnrolledCount] = useState(0)
+  const [tutorialVideos, setTutorialVideos] = useState([])
   const [selectedPurchaseOption, setSelectedPurchaseOption] = useState("")
   const [enrollingFree, setEnrollingFree] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    getDoc(doc(db, ...TUTORIAL_VIDEOS_DOC))
+      .then((snapshot) => {
+        const videos = snapshot.exists() ? snapshot.data()?.videos : []
+        if (active) setTutorialVideos(Array.isArray(videos) ? videos.filter((video) => video?.url) : [])
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  // Site-wide tutorials (Admin → Tutorial Videos) come first, then this course's own demo videos.
+  const demoVideos = [...tutorialVideos, ...(course?.demoVideos || []).filter((video) => video?.url)]
 
   const purchaseOptions = (course?.purchaseOptions || []).filter(
     (option) => option?.id && option?.label && Number.isFinite(Number(option.price)),
@@ -68,10 +85,11 @@ export default function CourseDetail() {
     }
 
     try {
-      const countSnapshot = await getCountFromServer(
-        query(collection(db, "userCourses"), where("courseId", "==", resolvedCourseId)),
-      )
-      const count = Number(countSnapshot.data()?.count || 0)
+      // Server-side count: students may not read other students' enrollments.
+      const response = await fetch(`/api/course-enrollment-count?courseId=${encodeURIComponent(resolvedCourseId)}`)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const result = await response.json()
+      const count = Number(result?.count || 0)
       setEnrolledCount(count)
       writeCachedEnrollmentCount(resolvedCourseId, count)
     } catch (error) {
@@ -423,7 +441,7 @@ export default function CourseDetail() {
             </motion.div>
 
             {/* Demo Videos Section */}
-            {course.demoVideos && course.demoVideos.length > 0 && (
+            {demoVideos.length > 0 && (
               <motion.div 
                 initial={{ opacity: 0, y: 20 }} 
                 animate={{ opacity: 1, y: 0 }} 
@@ -475,7 +493,7 @@ export default function CourseDetail() {
                   })()
                 ) : (
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    {course.demoVideos.map((video, index) => {
+                    {demoVideos.map((video, index) => {
                       const getYouTubeID = (url) => {
                         const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
                         const match = url.match(regExp);
@@ -529,8 +547,8 @@ export default function CourseDetail() {
             )}
           </div>
 
-          {/* Sidebar - Image and Purchase Card */}
-          <div className="lg:col-span-1">
+          {/* Sidebar - Image and Purchase Card: stays in view on desktop while the details scroll */}
+          <div className="lg:col-span-1 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain [scrollbar-width:thin]">
             {/* Course Image - Desktop only (mobile shows at top) */}
             <motion.div
               initial={{ opacity: 0, x: 20 }}
@@ -555,7 +573,7 @@ export default function CourseDetail() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.1 }}
-              className="bg-card border border-border rounded-xl p-6 sticky top-24"
+              className="bg-card border border-border rounded-xl p-6"
             >
               {hasAccess ? (
                 <div className="space-y-4">

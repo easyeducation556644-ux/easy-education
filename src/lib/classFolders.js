@@ -315,7 +315,9 @@ export const buildLegacyFolderTree = (course, classes, { subjectDocs = [], chapt
   }
   let placed = 0
   for (const cls of classes) {
-    if (isArchivedLegacyClass(cls) || cls?.classGroupId || (typeof cls?.folderId === "string" && cls.folderId)) continue
+    // Class Card (classGroupId) classes are placed by Subject/Chapter too: the folder
+    // system replaces Class Cards, and some cards were deleted while their classes stayed.
+    if (isArchivedLegacyClass(cls) || (typeof cls?.folderId === "string" && cls.folderId)) continue
     const subject = isBatch ? legacyNames(cls.subject)[0] : ""
     const chapter = legacyNames(cls.chapter)[0] || ""
     if (!subject && !chapter) continue

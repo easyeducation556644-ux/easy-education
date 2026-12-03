@@ -1,13 +1,14 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
-import { Search, TrendingUp, ArrowRight, BookOpen, Award, Infinity } from "lucide-react"
+import { Search, TrendingUp, ArrowRight, BookOpen, Award, Infinity, LayoutGrid, Gift, GraduationCap, ChevronLeft, ChevronRight } from "lucide-react"
 import CourseCard from "../components/CourseCard"
 import { collection, query, orderBy, getDocs, where } from "firebase/firestore"
 import { db } from "../lib/firebase"
 import { sortCategoriesByOrder } from "../lib/categoryOrder"
+import { getCourseCategories } from "../lib/courseCategories"
 import { useAuth } from "../contexts/AuthContext"
 import useEmblaCarousel from "embla-carousel-react"
 import Autoplay from "embla-carousel-autoplay"
@@ -21,22 +22,6 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [purchasedBundleCourses, setPurchasedBundleCourses] = useState(new Set())
   
-  const [emblaRef] = useEmblaCarousel(
-    { 
-      loop: true, 
-      align: 'start',
-      slidesToScroll: 1,
-      containScroll: false,
-      breakpoints: {
-        '(max-width: 640px)': { 
-          align: 'center',
-          loop: true
-        }
-      }
-    },
-    [Autoplay({ delay: 3000, stopOnInteraction: false })]
-  )
-
   useEffect(() => {
     fetchData()
   }, [isAdmin, currentUser])
@@ -94,7 +79,7 @@ export default function Home() {
           id: categoryDoc.id,
           ...categoryDoc.data(),
         })),
-      ).slice(0, 8)
+      )
       setCategories(categoriesData)
     } catch (error) {
       console.error(" Error fetching data:", error)
@@ -104,16 +89,27 @@ export default function Home() {
     }
   }
 
+  const categoryRows = useMemo(
+    () =>
+      categories
+        .map((category) => ({
+          category,
+          courses: trendingCourses.filter((course) => getCourseCategories(course).includes(category.title)),
+        }))
+        .filter((row) => row.courses.length > 0),
+    [categories, trendingCourses],
+  )
+
   const handleSearch = (e) => {
     e.preventDefault()
     if (searchQuery.trim()) {
-      navigate("/courses", { state: { searchQuery: searchQuery.trim() } })
+      navigate(`/courses?q=${encodeURIComponent(searchQuery.trim())}`)
       setSearchQuery("")
     }
   }
 
   const handleCategoryClick = (category) => {
-    navigate("/courses", { state: { categoryFilter: category.title } })
+    navigate(`/courses?category=${encodeURIComponent(category.title)}`)
   }
 
   return (
@@ -212,30 +208,33 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Categories */}
+      {/* All Categories */}
       {categories.length > 0 && (
         <section className="py-12 md:py-14 px-4 bg-muted/30">
-          <div className="container mx-auto max-w-6xl">
+          <div className="container mx-auto max-w-7xl">
             <div className="flex items-center gap-3 mb-8">
-              <h2 className="text-3xl md:text-4xl font-serif font-bold">Browse by Category</h2>
+              <span className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
+                <LayoutGrid className="w-5 h-5" />
+              </span>
+              <h2 className="text-3xl md:text-4xl font-serif font-bold">All Categories</h2>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
               {categories.map((category, index) => (
                 <motion.div
                   key={category.id}
-                  initial={{ opacity: 0, scale: 0.9 }}
+                  initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: index * 0.05 }}
+                  transition={{ delay: index * 0.04 }}
                 >
                   <button onClick={() => handleCategoryClick(category)} className="w-full text-left">
                     <div className="bg-card border border-border rounded-lg overflow-hidden hover:border-primary hover:shadow-lg transition-all group cursor-pointer">
                       <div className="aspect-video bg-gradient-to-br from-primary/20 to-secondary/20 relative overflow-hidden">
                         {category.imageURL ? (
                           <img
-                            src={category.imageURL || "/placeholder.svg"}
+                            src={category.imageURL}
                             alt={category.title}
-                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-secondary/10 p-4">
@@ -259,54 +258,115 @@ export default function Home() {
         </section>
       )}
 
-      {/* Trending Courses */}
-      <section className="py-12 md:py-14 px-4 bg-gradient-to-b from-background via-primary/5 to-background">
-        <div className="container mx-auto max-w-7xl">
-          <div className="flex items-center gap-3 mb-8">
-            <TrendingUp className="w-6 h-6 text-primary" />
-            <h2 className="text-3xl md:text-4xl font-serif font-bold">Trending Courses</h2>
-          </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[...Array(8)].map((_, i) => (
-                <div key={i} className="bg-card border border-border rounded-xl p-4 animate-pulse">
-                  <div className="aspect-video bg-muted rounded-lg mb-4"></div>
-                  <div className="h-6 bg-muted rounded mb-2"></div>
-                  <div className="h-4 bg-muted rounded w-2/3"></div>
-                </div>
-              ))}
-            </div>
-          ) : trendingCourses.length > 0 ? (
-            <div className="overflow-hidden" ref={emblaRef}>
-              <div className="flex gap-3 sm:gap-4 md:gap-5 px-1">
-                {trendingCourses.map((course) => (
-                  <div
-                    key={course.id}
-                    className="flex-[0_0_calc(80%_-_12px)] min-w-0 sm:flex-[0_0_calc(45%_-_16px)] md:flex-[0_0_calc(30%_-_20px)] lg:flex-[0_0_calc(22%_-_20px)]"
-                  >
-                    <CourseCard course={course} showMinimal={true} />
-                  </div>
-                ))}
+      {/* One row per category, in the admin category order; empty categories are skipped. */}
+      {loading ? (
+        <section className="py-12 md:py-14 px-4">
+          <div className="container mx-auto max-w-7xl grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="bg-card border border-border rounded-xl p-4 animate-pulse">
+                <div className="aspect-video bg-muted rounded-lg mb-4"></div>
+                <div className="h-6 bg-muted rounded mb-2"></div>
+                <div className="h-4 bg-muted rounded w-2/3"></div>
               </div>
-            </div>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <>
+          {categoryRows.map((row, index) => (
+            <CourseRow
+              key={row.category.id}
+              title={row.category.title}
+              icon={row.category.title.toLowerCase().includes("free") ? Gift : GraduationCap}
+              courses={row.courses}
+              seeAllTo={`/courses?category=${encodeURIComponent(row.category.title)}`}
+              shaded={index % 2 === 1}
+            />
+          ))}
+
+          {trendingCourses.length > 0 ? (
+            <CourseRow
+              title="Trending Courses"
+              icon={TrendingUp}
+              courses={trendingCourses}
+              seeAllTo="/courses"
+              shaded={categoryRows.length % 2 === 1}
+            />
           ) : (
             <div className="text-center py-12 text-muted-foreground">
               <p>No courses available yet. Check back soon!</p>
             </div>
           )}
+        </>
+      )}
+    </div>
+  )
+}
 
-          <div className="text-center mt-10">
-            <Link
-              to="/courses"
-              className="inline-flex items-center gap-2 px-8 py-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl transition-all font-medium group"
+// A horizontal, auto-moving course row with previous/next arrows and a "See All" link.
+function CourseRow({ title, icon: Icon, courses, seeAllTo, shaded }) {
+  const [emblaRef, emblaApi] = useEmblaCarousel(
+    { loop: courses.length > 1, align: "start", slidesToScroll: 1, containScroll: "trimSnaps" },
+    [Autoplay({ delay: 3500, stopOnInteraction: false, stopOnMouseEnter: true })],
+  )
+  const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi])
+  const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi])
+
+  return (
+    <section className={`py-10 md:py-12 px-4 ${shaded ? "bg-muted/30" : ""}`}>
+      <div className="container mx-auto max-w-7xl">
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <Icon className="w-6 h-6 text-primary flex-shrink-0" />
+            <h2 className="text-2xl md:text-3xl font-serif font-bold truncate">{title}</h2>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              onClick={scrollPrev}
+              aria-label={`Previous ${title}`}
+              className="w-9 h-9 rounded-full border border-border bg-card flex items-center justify-center hover:border-primary hover:text-primary transition-colors"
             >
-              View All Courses
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={scrollNext}
+              aria-label={`Next ${title}`}
+              className="w-9 h-9 rounded-full border border-border bg-card flex items-center justify-center hover:border-primary hover:text-primary transition-colors"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+            <Link
+              to={seeAllTo}
+              className="hidden sm:inline-flex items-center gap-1 ml-1 px-3 py-2 text-sm font-medium text-primary hover:underline whitespace-nowrap"
+            >
+              See All
+              <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
-      </section>
-    </div>
+
+        <div className="overflow-hidden" ref={emblaRef}>
+          <div className="flex gap-3 sm:gap-4 md:gap-5 px-1">
+            {courses.map((course) => (
+              <div
+                key={course.id}
+                className="flex-[0_0_calc(80%_-_12px)] min-w-0 sm:flex-[0_0_calc(45%_-_16px)] md:flex-[0_0_calc(30%_-_20px)] lg:flex-[0_0_calc(22%_-_20px)]"
+              >
+                <CourseCard course={course} showMinimal={true} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="sm:hidden mt-4 text-center">
+          <Link to={seeAllTo} className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+            See All
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </div>
+    </section>
   )
 }

@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/course-enrollment-count",
+      "destination": "/api/version?resource=course-enrollment-count"
+    },
+    {
       "source": "/api/restore-content",
       "destination": "/api/version?resource=restore-content"
     },

@@ -23,6 +23,9 @@ import ConfirmDialog from "../../components/ConfirmDialog"
 import { isFullAdmin } from "../../lib/adminPermissions"
 import {
   buildLegacyFolderTree,
+  classFolderId,
+  getCourseFolders,
+  mergeFolderTree,
   cleanPresetTree,
   countTreeFolders,
   courseUsesFolders,
@@ -391,14 +394,21 @@ function LegacyMigration() {
         chapterDocs: chaptersSnap.docs.map((item) => ({ id: item.id, ...item.data() })),
         subjectDocs: subjectsSnap.docs.map((item) => ({ id: item.id, ...item.data() })),
       }
-      const courses = coursesSnap.docs.map((item) => ({ id: item.id, ...item.data() })).filter((course) => !courseUsesFolders(course))
+      const courses = coursesSnap.docs.map((item) => ({ id: item.id, ...item.data() }))
       const rows = []
       for (const course of courses) {
         const classSnap = await getDocs(query(collection(db, "classes"), where("courseId", "==", course.id)))
         const classes = classSnap.docs.map((item) => ({ id: item.id, ...item.data() }))
         if (!classes.length) continue
         const { tree, classCount } = buildLegacyFolderTree(course, classes, nextSources)
-        rows.push({ course, classes, tree, classCount, folderCount: countTreeFolders(tree), total: classes.length })
+        const existing = getCourseFolders(course)
+        const missingFolders = mergeFolderTree(existing, "", tree).created
+        // Already converted courses are listed again only if some classes still have no folder.
+        if (courseUsesFolders(course) && missingFolders === 0) continue
+        const unplaced = courseUsesFolders(course)
+          ? classes.filter((cls) => !cls.isArchived && classFolderId(cls, existing) === "" && (cls.subject?.length || cls.chapter?.length)).length
+          : classCount
+        rows.push({ course, classes, tree, classCount, unplaced, missingFolders, update: courseUsesFolders(course), folderCount: countTreeFolders(tree), total: classes.length })
       }
       setSources(nextSources)
       setScan(rows)
@@ -461,7 +471,7 @@ function LegacyMigration() {
 
       {scan && (
         scan.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Every course with classes already uses folders.</p>
+          <p className="text-sm text-muted-foreground">Every class with a Subject/Chapter is already inside a folder.</p>
         ) : (
           <div className="divide-y divide-border border border-border rounded-lg">
             {scan.map((row) => {
@@ -471,7 +481,9 @@ function LegacyMigration() {
                   <div className="flex-1 min-w-0">
                     <p className="font-medium truncate">{row.course.title || row.course.id}</p>
                     <p className="text-xs text-muted-foreground">
-                      {row.course.type === "batch" ? "Batch" : "Subject"} · {row.total} classes · {row.folderCount} folders for {row.classCount} live classes
+                      {row.course.type === "batch" ? "Batch" : "Subject"} · {row.total} classes · {row.update
+                        ? `${row.missingFolders} new folders for ${row.unplaced} classes not in a folder yet`
+                        : `${row.folderCount} folders for ${row.classCount} live classes`}
                     </p>
                   </div>
                   {result ? (
@@ -483,7 +495,7 @@ function LegacyMigration() {
                       className="flex items-center justify-center gap-2 px-3 py-1.5 text-sm rounded-lg bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-60 whitespace-nowrap"
                     >
                       {running === row.course.id && <Loader2 className="w-4 h-4 animate-spin" />}
-                      Convert
+                      {row.update ? "Update" : "Convert"}
                     </button>
                   )}
                 </div>

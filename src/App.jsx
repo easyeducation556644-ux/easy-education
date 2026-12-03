@@ -67,6 +67,7 @@ import ExamSolutions from "./pages/ExamSolutions"
 import ExamAttempts from "./pages/ExamAttempts"
 import Analytics from "./pages/Analytics"
 import NotFound from "./pages/NotFound"
+import ScrollManager from "./components/ScrollManager"
 
 const JSON_EXAMPLE = {
   operations: [
@@ -683,6 +684,7 @@ function App() {
         <CartProvider>
           <ExamProvider>
             <SettingsLoader />
+            <ScrollManager />
             <PermanentCacheSyncAgent />
             <NativePushRegistrationAgent />
             <LearningPushFeedbackAgent />

@@ -127,7 +127,7 @@ export default function CourseFolders() {
   const folders = useMemo(() => getCourseFolders(course), [course])
   const currentFolder = findFolder(folders, folderId)
   const breadcrumb = folderPath(folders, folderId)
-  const liveClasses = useMemo(() => classes.filter((cls) => !isArchivedClass(cls) && !cls.classGroupId), [classes])
+  const liveClasses = useMemo(() => classes.filter((cls) => !isArchivedClass(cls)), [classes])
   const archivedCount = useMemo(() => classes.filter(isArchivedClass).length, [classes])
 
   // Students only see folders that contain at least one class somewhere inside.
