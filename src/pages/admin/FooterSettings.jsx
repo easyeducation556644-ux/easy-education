@@ -40,7 +40,7 @@ function LinkListEditor({ title, description, links, onChange }) {
     <section className="bg-card border border-border rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">{title}</h2>
+          <h2 className="text-base font-semibold">{title}</h2>
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
         <button
