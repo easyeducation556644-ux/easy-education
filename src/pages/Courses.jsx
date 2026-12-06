@@ -156,7 +156,14 @@ export default function Courses() {
       .sort((a, b) => createdAtMillis(b) - createdAtMillis(a))
   }, [catalog, isAdmin, bundleIds, category, searchQuery, subCategories])
 
-  const showSubCategories = subCategories.length > 0 && !searchQuery.trim()
+  // Students only see sub-categories that already hold at least one course; admins see all of them.
+  const visibleSubCategories = useMemo(() => {
+    if (isAdmin) return subCategories
+    return subCategories.filter((child) => (catalog || []).some((course) => course.publishStatus !== "draft" && getCourseCategories(course).includes(child.title)))
+  }, [subCategories, catalog, isAdmin])
+  // "HSC 26 Academic" is shown as just "Academic" inside the HSC 26 page.
+  const shortTitle = (child) => (currentCategory && child.title.startsWith(`${currentCategory.title} `) ? child.title.slice(currentCategory.title.length + 1) : child.title)
+  const showSubCategories = visibleSubCategories.length > 0 && !searchQuery.trim()
   const openCategory = (title) => {
     const next = new URLSearchParams()
     next.set("category", title)
@@ -220,7 +227,7 @@ export default function Courses() {
 
         {showSubCategories && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-10">
-            {subCategories.map((child, index) => (
+            {visibleSubCategories.map((child, index) => (
               <motion.button
                 key={child.id}
                 type="button"
@@ -232,17 +239,17 @@ export default function Courses() {
               >
                 <div className="aspect-video bg-gradient-to-br from-primary/20 to-secondary/20 relative overflow-hidden">
                   {child.imageURL ? (
-                    <img src={child.imageURL} alt={child.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    <img src={child.imageURL} alt={shortTitle(child)} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/10 to-secondary/10 p-4">
                       <span className="text-center font-bold text-lg md:text-xl bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                        {child.title}
+                        {shortTitle(child)}
                       </span>
                     </div>
                   )}
                 </div>
                 <div className="p-3 border-t border-slate-200 dark:border-border">
-                  <h3 className="text-sm md:text-base font-semibold text-center group-hover:text-primary transition-colors">{child.title}</h3>
+                  <h3 className="text-sm md:text-base font-semibold text-center group-hover:text-primary transition-colors">{shortTitle(child)}</h3>
                 </div>
               </motion.button>
             ))}
