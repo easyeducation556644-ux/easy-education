@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
 import { Bell, Check, CheckCheck, Trash2, ExternalLink, DollarSign, GraduationCap, LifeBuoy } from "lucide-react"
 import { collection, getDocs, updateDoc, deleteDoc, doc, query, orderBy, limit } from "firebase/firestore"
-import { db } from "../../lib/firebase"
+import { db, auth } from "../../lib/firebase"
 import { toast } from "../../hooks/use-toast"
 import { useNavigate } from "react-router-dom"
 import { format } from "date-fns"
@@ -68,7 +68,13 @@ export default function Notifications() {
 
   const setSolved = async (notificationId, solved) => {
     try {
-      await updateDoc(doc(db, "notifications", notificationId), { solved, isRead: true })
+      const token = await auth.currentUser?.getIdToken()
+      const response = await fetch("/api/version?resource=problem-box", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: "set-solved", notificationId, solved }),
+      })
+      if (!response.ok) throw new Error("request failed")
       const patch = (n) => (n.id === notificationId ? { ...n, solved, isRead: true } : n)
       setNotifications((prev) => prev.map(patch))
       setOpenProblem((current) => (current ? patch(current) : current))
@@ -116,6 +122,11 @@ export default function Notifications() {
 
   const deleteNotification = async (notificationId) => {
     try {
+      const target = notifications.find((n) => n.id === notificationId)
+      if (target?.type === "problem_report" && !target.reportId) {
+        // Older report: copy it to the student's own list first so deleting this notification keeps it.
+        await setSolved(notificationId, target.solved === true)
+      }
       await deleteDoc(doc(db, "notifications", notificationId))
       setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
       toast({
