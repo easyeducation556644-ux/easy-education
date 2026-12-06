@@ -8,6 +8,7 @@ import { db, auth } from "../../lib/firebase"
 import { saveAdminFCMToken } from "../../lib/notifications"
 import { requestNotificationPermission } from "../../lib/pwa"
 import { uploadImageToImgBB } from "../../lib/imgbb"
+import ArchiveCoverSetting from "./ArchiveCoverSetting"
 
 export default function WebsiteSettings() {
   const [loading, setLoading] = useState(true)
@@ -570,6 +571,9 @@ export default function WebsiteSettings() {
             {saving ? "Saving..." : "Save Settings"}
           </button>
         </div>
+      </div>
+      <div className="mt-6">
+        <ArchiveCoverSetting />
       </div>
     </div>
   )

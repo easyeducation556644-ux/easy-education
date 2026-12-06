@@ -167,8 +167,6 @@ export default function ManageClasses() {
   const fullAdmin = isFullAdmin(userProfile)
   const canArchiveExams = fullAdmin || hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.EXAMS)
 
-  const [archiveCoverInput, setArchiveCoverInput] = useState("")
-  const [archiveCoverSaving, setArchiveCoverSaving] = useState(false)
   const [resourceLabels, setResourceLabels] = useState([])
   const [newResourceLabel, setNewResourceLabel] = useState("")
 
@@ -498,24 +496,6 @@ export default function ManageClasses() {
   const archiveSourceCourseData = courses.find((course) => course.id === archiveSourceCourse)
   const selectedCourseData = courses.find((course) => course.id === selectedCourse)
 
-  useEffect(() => {
-    setArchiveCoverInput(selectedCourseData?.archiveImageUrl || "")
-  }, [selectedCourseData?.id, selectedCourseData?.archiveImageUrl])
-
-  const saveArchiveCover = async () => {
-    if (!selectedCourse) return
-    setArchiveCoverSaving(true)
-    try {
-      const archiveImageUrl = archiveCoverInput.trim()
-      await updateDoc(doc(db, "courses", selectedCourse), { archiveImageUrl })
-      setCourses((current) => current.map((course) => (course.id === selectedCourse ? { ...course, archiveImageUrl } : course)))
-      toast({ title: "Archive image saved" })
-    } catch (error) {
-      toast({ variant: "error", title: "Could not save", description: error.message })
-    } finally {
-      setArchiveCoverSaving(false)
-    }
-  }
 
   const archiveFilteredClasses = useMemo(() => archiveClasses.filter((item) => {
     const matchesSubject = !archiveSubject || arrayValue(item.subject).includes(archiveSubject)
@@ -935,21 +915,6 @@ export default function ManageClasses() {
             <button onClick={() => setShowArchivedClasses(false)} className={`px-4 py-2 text-sm font-medium border-b-2 ${!showArchivedClasses ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>Active Classes</button>
             <button onClick={() => setShowArchivedClasses(true)} className={`px-4 py-2 text-sm font-medium border-b-2 ${showArchivedClasses ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>Archived Classes</button>
           </div>
-
-          {showArchivedClasses && selectedCourseData && (
-            <div className="mb-4 rounded-lg border border-border bg-card p-3 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="w-32 shrink-0 aspect-video rounded-md overflow-hidden bg-muted flex items-center justify-center">
-                {archiveCoverInput ? <img src={archiveCoverInput} alt="Archive cover" className="w-full h-full object-cover" /> : <Archive className="w-6 h-6 text-muted-foreground" />}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium">Archive cover image (shown on the Archive card, 16:9)</p>
-                <div className="mt-1.5 flex gap-2">
-                  <input value={archiveCoverInput} onChange={(event) => setArchiveCoverInput(event.target.value)} placeholder="https://... image link" className="flex-1 px-3 py-1.5 bg-background border border-border rounded-lg text-sm" />
-                  <button type="button" disabled={archiveCoverSaving || archiveCoverInput.trim() === (selectedCourseData.archiveImageUrl || "")} onClick={saveArchiveCover} className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-50">{archiveCoverSaving ? "Saving..." : "Save"}</button>
-                </div>
-              </div>
-            </div>
-          )}
 
           {!showArchivedClasses && (
             <div className="mb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">

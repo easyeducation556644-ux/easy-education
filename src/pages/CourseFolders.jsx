@@ -9,6 +9,7 @@ import { doc, getDoc, collection, query, where, getDocs, onSnapshot } from "../l
 import { db } from "../lib/firebase"
 import { useAuth } from "../contexts/AuthContext"
 import { isFirebaseId } from "../lib/utils/slugUtils"
+import { ARCHIVE_COVER_DOC } from "../lib/archiveCover"
 import {
   ROOT_FOLDER_ID,
   childFolders,
@@ -42,6 +43,13 @@ export default function CourseFolders() {
   const [courseNotFound, setCourseNotFound] = useState(false)
   const [hasAccess, setHasAccess] = useState(() => readCachedAccess(currentUser?.uid, courseId))
   const [imageErrors, setImageErrors] = useState({})
+  const [archiveCover, setArchiveCover] = useState("")
+
+  useEffect(() => {
+    getDoc(doc(db, ...ARCHIVE_COVER_DOC))
+      .then((snapshot) => setArchiveCover(snapshot.exists() ? snapshot.data()?.imageUrl || "" : ""))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     fetchCourseData()
@@ -269,7 +277,7 @@ export default function CourseFolders() {
                     className="group h-full flex flex-col justify-start items-stretch bg-card border border-slate-300 dark:border-border rounded-xl shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left"
                   >
                     <div className="w-full aspect-video bg-orange-500/10 flex items-center justify-center overflow-hidden">
-                      {course.archiveImageUrl ? <img src={course.archiveImageUrl} alt="Archive" className="w-full h-full object-cover" loading="lazy" /> : <Archive className="w-14 h-14 text-orange-500" />}
+                      {archiveCover ? <img src={archiveCover} alt="Archive" className="w-full h-full object-cover" loading="lazy" /> : <Archive className="w-14 h-14 text-orange-500" />}
                     </div>
                     <div className="flex-1 p-4 border-t border-slate-200 dark:border-border bg-gradient-to-b from-slate-50 to-slate-100 dark:from-transparent dark:to-transparent">
                       <h3 className="text-lg font-bold group-hover:text-primary">Archive</h3>
