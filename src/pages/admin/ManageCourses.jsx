@@ -839,37 +839,47 @@ export default function ManageCourses() {
 
                 {/* Right Column */}
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium mb-1.5">Categories</label>
-                      <div className="grid max-h-40 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-border bg-input p-3 sm:grid-cols-2">
-                        {categories
-                          .filter((cat) => !cat.parentId)
-                          .flatMap((parent) => [parent, ...categories.filter((cat) => cat.parentId === parent.id)])
-                          .concat(categories.filter((cat) => cat.parentId && !categories.some((parent) => parent.id === cat.parentId)))
-                          .map((cat) => (
-                          <label key={cat.id} className={`flex cursor-pointer items-center gap-2 text-sm ${cat.parentId ? "pl-4" : ""}`}>
-                            <input
-                              type="checkbox"
-                              checked={formData.categories.includes(cat.title)}
-                              onChange={(event) => {
-                                const nextCategories = event.target.checked
-                                  ? [...formData.categories, cat.title]
-                                  : formData.categories.filter((category) => category !== cat.title)
-                                setFormData({ ...formData, categories: nextCategories })
-                              }}
-                              className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                            />
-                            <span>{cat.parentId ? `↳ ${cat.title}` : cat.title}</span>
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5">Categories</label>
+                    <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border border-border bg-input p-3">
+                      {(() => {
+                        // Only the HSC batches (and their sub-categories) are offered; anything already
+                        // selected on this course stays visible so it can still be unticked.
+                        const isBatch = (cat) => /^HSC\s*\d+$/i.test(String(cat.title || "").trim())
+                        const parents = categories.filter((cat) => !cat.parentId && (isBatch(cat) || formData.categories.includes(cat.title)))
+                        const orphans = categories.filter((cat) => cat.parentId && !parents.some((parent) => parent.id === cat.parentId) && formData.categories.includes(cat.title))
+                        const toggle = (cat) => (event) => {
+                          const nextCategories = event.target.checked
+                            ? [...formData.categories, cat.title]
+                            : formData.categories.filter((category) => category !== cat.title)
+                          setFormData({ ...formData, categories: nextCategories })
+                        }
+                        const box = (cat, extra = "") => (
+                          <label key={cat.id} className={`flex cursor-pointer items-center gap-2 text-sm ${extra}`}>
+                            <input type="checkbox" checked={formData.categories.includes(cat.title)} onChange={toggle(cat)} className="h-4 w-4 rounded border-border text-primary focus:ring-primary" />
+                            <span>{cat.title}</span>
                           </label>
-                        ))}
-                      </div>
-                      <p className="mt-1.5 text-xs text-muted-foreground">
-                        Select one or more categories.
-                      </p>
+                        )
+                        return (
+                          <>
+                            {parents.map((parent) => (
+                              <div key={parent.id} className="rounded-md border border-border/60 bg-background/40 p-2">
+                                {box(parent, "font-semibold")}
+                                <div className="mt-1.5 grid grid-cols-1 gap-1.5 pl-6 sm:grid-cols-3">
+                                  {categories.filter((cat) => cat.parentId === parent.id).map((child) => box(child))}
+                                </div>
+                              </div>
+                            ))}
+                            {orphans.map((cat) => box(cat))}
+                          </>
+                        )
+                      })()}
                     </div>
+                    <p className="mt-1.5 text-xs text-muted-foreground">Select one or more categories.</p>
+                  </div>
 
-                    <div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="col-span-2">
                       <label className="block text-sm font-medium mb-1.5">Course Format</label>
                       <select
                         value={formData.courseFormat}
@@ -881,7 +891,7 @@ export default function ManageCourses() {
                       </select>
                     </div>
 
-                    <div>
+                    <div className="col-span-2">
                       <label className="block text-sm font-medium mb-1.5">Price (৳)</label>
                       <input
                         type="number"

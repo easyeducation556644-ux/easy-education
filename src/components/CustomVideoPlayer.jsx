@@ -2061,7 +2061,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                           initial={{ opacity: 0, y: 10, scale: 0.9 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: 10, scale: 0.9 }}
-                          className="absolute bottom-full right-0 mb-3 bg-black/95 backdrop-blur-xl rounded-xl p-2 min-w-[200px] shadow-2xl border border-white/10"
+                          className="absolute bottom-full right-0 z-[70] mb-12 bg-black/95 backdrop-blur-xl rounded-xl p-2 min-w-[200px] shadow-2xl border border-white/10"
                           onClick={(event) => event.stopPropagation()}
                           onDoubleClick={(event) => event.stopPropagation()}
                           onMouseDown={(event) => event.stopPropagation()}
