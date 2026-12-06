@@ -25,6 +25,7 @@ export function openInvoice(sale) {
   .total{display:flex;justify-content:flex-end} .total div{min-width:240px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 18px}
   .total .row{display:flex;justify-content:space-between;font-size:14px;margin:4px 0} .total .grand{font-size:18px;font-weight:700;color:#3b82f6;border-top:1px solid #e2e8f0;padding-top:8px;margin-top:8px}
   .badge{display:inline-block;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:700;background:${free ? "#e0e7ff" : "#dcfce7"};color:${free ? "#4338ca" : "#15803d"}}
+  .note{margin:0 36px 22px;padding:14px 18px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:13px;line-height:1.6}
   .foot{padding:18px 36px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#64748b}
   .btn{display:block;margin:18px auto 0;padding:10px 22px;border:0;border-radius:8px;background:#3b82f6;color:#fff;font-size:14px;cursor:pointer}
   @media print{body{background:#fff;padding:0}.sheet{box-shadow:none;border-radius:0}.btn{display:none}}
@@ -35,14 +36,15 @@ export function openInvoice(sale) {
   <div class="body">
     <div class="grid">
       <div><div class="label">Billed to</div><div class="val">${esc(sale.name)}<div class="sub">${esc(sale.email)}</div></div></div>
-      <div><div class="label">Order details</div><div class="val">${esc(sale.orderId || "—")}<div class="sub">${esc(sale.dateText)}</div></div></div>
-      <div><div class="label">Access type</div><div class="val">${esc(sale.accessLabel)}${sale.accessEmail ? `<div class="sub">(${esc(sale.accessEmail)})</div>` : ""}</div></div>
-      <div><div class="label">Status</div><div class="val"><span class="badge">${free ? "FREE ACCESS" : "PAID"}</span></div></div>
+      <div><div class="label">Order ID</div><div class="val">${esc(sale.orderId || "—")}<div class="sub">${sale.courses.length || 1} course${(sale.courses.length || 1) > 1 ? "s" : ""}</div></div></div>
+      <div><div class="label">Date of access</div><div class="val">${esc(sale.dateText)}</div></div>
+      <div><div class="label">Status</div><div class="val"><span class="badge">${free ? "ENROLLED · FREE" : "PAID"}</span></div></div>
     </div>
     <table><thead><tr><th>#</th><th>Course</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="total"><div><div class="row"><span>Subtotal</span><span>৳${esc(sale.subtotal ?? sale.amount)}</span></div>${Number(sale.discount) > 0 ? `<div class="row"><span>Discount</span><span>-৳${esc(sale.discount)}</span></div>` : ""}<div class="row grand"><span>Total</span><span>৳${esc(sale.amount)}</span></div></div></div>
   </div>
-  <div class="foot">Thank you for learning with Easy Education. This is a computer-generated invoice.</div>
+  <div class="note"><b>You now have full access.</b> Open <i>My Courses</i> on the Easy Education website to start learning. Need help? Use the Problem Box on the website.</div>
+  <div class="foot">Thank you for learning with Easy Education. This is a computer-generated invoice and needs no signature.</div>
 </div>
 <button class="btn" onclick="window.print()">Download / Print PDF</button>
 <script>window.addEventListener('load',function(){setTimeout(function(){window.print()},400)})</script>
