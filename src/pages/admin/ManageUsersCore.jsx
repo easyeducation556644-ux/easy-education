@@ -625,7 +625,7 @@ export default function ManageUsers() {
                 <tr>
                   <th className="px-4 py-3 text-left text-sm font-semibold">User</th>
                   <th className="px-4 py-3 text-left text-sm font-semibold">Email</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">Role</th>
+                  <th className="px-4 py-3 text-left text-sm font-semibold whitespace-nowrap">Role</th>
                   <th className="px-4 py-3 text-left text-sm font-semibold">Status</th>
                   <th className="px-4 py-3 text-right text-sm font-semibold">Actions</th>
                 </tr>
@@ -654,7 +654,7 @@ export default function ManageUsers() {
                         </div>
                       </td>
                       <td className="px-4 py-4 text-sm text-muted-foreground">{user.email}</td>
-                      <td className="px-4 py-4"><span className="px-2.5 py-1 rounded-full text-xs bg-primary/10 text-primary">{getRoleLabel(user.role, user.adminAccess)}</span></td>
+                      <td className="px-4 py-4"><span className="px-2.5 py-1 rounded-full text-xs bg-primary/10 text-primary whitespace-nowrap inline-block">{getRoleLabel(user.role, user.adminAccess)}</span></td>
                       <td className="px-4 py-4"><span className={`px-2.5 py-1 rounded-full text-xs ${user.banned ? "bg-red-500/10 text-red-500" : "bg-green-500/10 text-green-500"}`}>{user.banned ? "Banned" : "Active"}</span></td>
                       <td className="px-4 py-4">
                         <div className={`flex items-center justify-end flex-wrap ${expanded ? "gap-2" : "gap-1"}`}>

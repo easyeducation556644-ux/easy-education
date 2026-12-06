@@ -218,7 +218,7 @@ export default function AdminDashboard() {
 
   const renderNav = (mobile = false) => (
     <>
-      {mainNavItems.map((item) => renderNavItem(item, mobile))}
+      {mainNavItems.slice(0, 1).map((item) => renderNavItem(item, mobile))}
       {moreNavItems.length > 0 && (
         <div className={mobile ? "pt-2" : "pt-1"}>
           <button
@@ -239,6 +239,7 @@ export default function AdminDashboard() {
           )}
         </div>
       )}
+      {mainNavItems.slice(1).map((item) => renderNavItem(item, mobile))}
     </>
   )
 

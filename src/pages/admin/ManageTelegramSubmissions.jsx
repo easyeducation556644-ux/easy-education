@@ -3,9 +3,11 @@ import { toast } from "../../hooks/use-toast"
 
 import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import { Send, Search, Download, Mail, Phone, CheckCircle2, Clock3 } from "lucide-react"
-import { collection, doc, getDocs, query, orderBy, serverTimestamp, updateDoc } from "firebase/firestore"
+import { Send, Search, Download, Mail, Phone, CheckCircle2, Clock3, ChevronLeft, ChevronRight, Eye } from "lucide-react"
+import { collection, deleteField, doc, getDocs, query, orderBy, serverTimestamp, updateDoc } from "firebase/firestore"
 import { db } from "../../lib/firebase"
+
+const PAGE_SIZE = 30
 
 export default function ManageTelegramSubmissions() {
   const [submissions, setSubmissions] = useState([])
@@ -13,6 +15,7 @@ export default function ManageTelegramSubmissions() {
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCourse, setSelectedCourse] = useState("all")
   const [joiningId, setJoiningId] = useState(null)
+  const [page, setPage] = useState(1)
 
   useEffect(() => {
     fetchSubmissions()
@@ -50,6 +53,35 @@ export default function ManageTelegramSubmissions() {
 
     return matchesSearch && matchesCourse
   })
+
+  const totalPages = Math.max(1, Math.ceil(filteredSubmissions.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const pageSubmissions = filteredSubmissions.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+
+  // Undo "Joined": the Telegram join button becomes visible again on the student's course page.
+  const showJoinButtonAgain = async (submissionId) => {
+    setJoiningId(submissionId)
+    try {
+      await updateDoc(doc(db, "telegramSubmissions", submissionId), {
+        status: "requested",
+        joinedAt: deleteField(),
+      })
+      setSubmissions((current) =>
+        current.map((submission) =>
+          submission.id === submissionId ? { ...submission, status: "requested", joinedAt: null } : submission,
+        ),
+      )
+      toast({
+        title: "Join button visible again",
+        description: "The Telegram join button is shown to this student again.",
+      })
+    } catch (error) {
+      console.error("Error restoring telegram join button:", error)
+      toast({ variant: "destructive", title: "Update failed", description: "Could not update. Please try again." })
+    } finally {
+      setJoiningId(null)
+    }
+  }
 
   const markAsJoined = async (submissionId) => {
     setJoiningId(submissionId)
@@ -140,7 +172,7 @@ export default function ManageTelegramSubmissions() {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setPage(1) }}
             placeholder="Search by name, email, telegram ID, mobile..."
             className="w-full pl-10 pr-4 py-2 bg-input border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
           />
@@ -150,7 +182,7 @@ export default function ManageTelegramSubmissions() {
           <label className="text-sm font-medium text-muted-foreground">Course:</label>
           <select
             value={selectedCourse}
-            onChange={(e) => setSelectedCourse(e.target.value)}
+            onChange={(e) => { setSelectedCourse(e.target.value); setPage(1) }}
             className="px-3 py-1.5 bg-input border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
           >
             <option value="all">All Courses</option>
@@ -191,7 +223,7 @@ export default function ManageTelegramSubmissions() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredSubmissions.map((submission, index) => (
+                {pageSubmissions.map((submission, index) => (
                   <motion.tr
                     key={submission.id}
                     initial={{ opacity: 0, y: 10 }}
@@ -249,6 +281,15 @@ export default function ManageTelegramSubmissions() {
                                 : ""}
                             </span>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => showJoinButtonAgain(submission.id)}
+                            disabled={joiningId === submission.id}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            {joiningId === submission.id ? "Updating..." : "Show Join button again"}
+                          </button>
                         </div>
                       ) : (
                         <div className="flex flex-col items-start gap-2">
@@ -282,6 +323,28 @@ export default function ManageTelegramSubmissions() {
               ? "Try adjusting your filters"
               : "No telegram submissions yet"}
           </p>
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => setPage(currentPage - 1)}
+            disabled={currentPage <= 1}
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-sm disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" /> Previous
+          </button>
+          <span className="text-sm font-semibold">Page {currentPage} / {totalPages}</span>
+          <button
+            type="button"
+            onClick={() => setPage(currentPage + 1)}
+            disabled={currentPage >= totalPages}
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-sm disabled:opacity-40"
+          >
+            Next <ChevronRight className="h-4 w-4" />
+          </button>
         </div>
       )}
 
