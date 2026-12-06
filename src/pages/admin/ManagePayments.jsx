@@ -364,8 +364,8 @@ export default function ManagePayments() {
       toast({ variant: "error", title: "No Data", description: "No sales to export for this filter" })
       return
     }
-    const headers = ["SL", "Order ID", "Name", "Email", "Course Name", "Amount", "Access Type", "Access Time and Date"]
-    const rows = filteredSales.map((sale) => [sale.serial, sale.orderId || "", sale.name, sale.email, sale.courses.join("; "), sale.amount, `${sale.accessLabel}${sale.accessEmail ? ` (${sale.accessEmail})` : ""}`, sale.dateText])
+    const headers = ["SL", "Order ID", "Name", "Email", "Course Name", "Amount", "Coupon", "Access Type", "Access Time and Date"]
+    const rows = filteredSales.map((sale) => [sale.serial, sale.orderId || "", sale.name, sale.email, sale.courses.join("; "), sale.amount, sale.couponCode ? `${sale.couponCode}${sale.couponPercent ? ` (${sale.couponPercent}% off)` : ""}` : "N/A", `${sale.accessLabel}${sale.accessEmail ? ` (${sale.accessEmail})` : ""}`, sale.dateText])
     const csv = [headers.join(","), ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))].join("\n")
     const link = document.createElement("a")
     link.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" }))
@@ -692,8 +692,17 @@ function buildSales(payments) {
         accessLabel = grantedBy?.name || payment.approvedBy || "Admin"
         accessEmail = grantedBy?.email || ""
       }
+      const rawCode = String(payment.couponCode || "").trim()
+      const couponCode = rawCode && rawCode !== "MANUAL_ADMIN_GRANT" ? rawCode : ""
+      const subtotalValue = Number(payment.subtotal) || 0
+      const discountValue = Number(payment.discount) || 0
+      const couponPercent = couponCode
+        ? Number(payment.discountPercent) || (subtotalValue > 0 && discountValue > 0 ? Math.round((discountValue / subtotalValue) * 100) : 0)
+        : 0
       return {
         id: payment.id,
+        couponCode,
+        couponPercent,
         orderId: payment.orderId || "",
         name: payment.userName || "",
         email: payment.userEmail || "",
@@ -746,7 +755,7 @@ function SalesView({ sales, total, revenue, search, onSearch, start, end, onStar
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full min-w-[900px] text-sm">
+        <table className="w-full min-w-[1000px] text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <th className="px-3 py-3">SL</th>
@@ -755,6 +764,7 @@ function SalesView({ sales, total, revenue, search, onSearch, start, end, onStar
               <th className="px-3 py-3">Email</th>
               <th className="px-3 py-3">Course Name</th>
               <th className="px-3 py-3 text-right">Amount</th>
+              <th className="px-3 py-3">Coupon</th>
               <th className="px-3 py-3">Access Type</th>
               <th className="px-3 py-3">Access Time &amp; Date</th>
               <th className="px-3 py-3 text-center">Invoice</th>
@@ -769,6 +779,14 @@ function SalesView({ sales, total, revenue, search, onSearch, start, end, onStar
                 <td className="px-3 py-3 text-muted-foreground break-all">{sale.email}</td>
                 <td className="px-3 py-3 max-w-[260px]">{sale.courses.length ? sale.courses.map((title) => <p key={title}>{title}</p>) : "—"}</td>
                 <td className={`px-3 py-3 text-right font-semibold whitespace-nowrap ${sale.amount === 0 ? "text-muted-foreground" : "text-primary"}`}>৳{sale.amount}</td>
+                <td className="px-3 py-3 whitespace-nowrap">
+                  {sale.couponCode ? (
+                    <>
+                      <p className="font-mono text-xs font-semibold">{sale.couponCode}</p>
+                      {sale.couponPercent > 0 && <p className="text-xs text-green-500">{sale.couponPercent}% off</p>}
+                    </>
+                  ) : <span className="text-muted-foreground">N/A</span>}
+                </td>
                 <td className="px-3 py-3">
                   {sale.isAdminGrant ? (
                     <>
@@ -788,7 +806,7 @@ function SalesView({ sales, total, revenue, search, onSearch, start, end, onStar
               </tr>
             ))}
             {sales.length === 0 && (
-              <tr><td colSpan={9} className="px-3 py-12 text-center text-muted-foreground">No sales found</td></tr>
+              <tr><td colSpan={10} className="px-3 py-12 text-center text-muted-foreground">No sales found</td></tr>
             )}
           </tbody>
         </table>
