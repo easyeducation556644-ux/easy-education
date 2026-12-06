@@ -38,10 +38,11 @@ export function openInvoice(sale) {
       <div><div class="label">Billed to</div><div class="val">${esc(sale.name)}<div class="sub">${esc(sale.email)}</div></div></div>
       <div><div class="label">Order ID</div><div class="val">${esc(sale.orderId || "—")}<div class="sub">${sale.courses.length || 1} course${(sale.courses.length || 1) > 1 ? "s" : ""}</div></div></div>
       <div><div class="label">Date of access</div><div class="val">${esc(sale.dateText)}</div></div>
+      <div><div class="label">Coupon</div><div class="val">${sale.couponCode ? `${esc(sale.couponCode)}<div class="sub">${sale.couponPercent ? `${esc(sale.couponPercent)}% discount applied` : "Coupon applied"}</div>` : `N/A<div class="sub">No coupon used</div>`}</div></div>
       <div><div class="label">Status</div><div class="val"><span class="badge">${free ? "ENROLLED · FREE" : "PAID"}</span></div></div>
     </div>
     <table><thead><tr><th>#</th><th>Course</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="total"><div><div class="row"><span>Subtotal</span><span>৳${esc(sale.subtotal ?? sale.amount)}</span></div>${Number(sale.discount) > 0 ? `<div class="row"><span>Discount</span><span>-৳${esc(sale.discount)}</span></div>` : ""}<div class="row grand"><span>Total</span><span>৳${esc(sale.amount)}</span></div></div></div>
+    <div class="total"><div><div class="row"><span>Subtotal</span><span>৳${esc(sale.subtotal ?? sale.amount)}</span></div>${Number(sale.discount) > 0 ? `<div class="row"><span>Discount${sale.couponPercent ? ` (${esc(sale.couponPercent)}%)` : ""}</span><span>-৳${esc(sale.discount)}</span></div>` : ""}<div class="row grand"><span>Total</span><span>৳${esc(sale.amount)}</span></div></div></div>
   </div>
   <div class="note"><b>You now have full access.</b> Open <i>My Courses</i> on the Easy Education website to start learning. Need help? Use the Problem Box on the website.</div>
   <div class="foot">Thank you for learning with Easy Education. This is a computer-generated invoice and needs no signature.</div>
