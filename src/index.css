@@ -90,6 +90,13 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Desktop: render at "90% zoom" size by default (all sizes are rem-based). Phones/tablets unchanged. */
+@media (min-width: 1024px) {
+  html {
+    font-size: 90%;
+  }
+}
+
 @layer base {
   * {
     margin: 0;
