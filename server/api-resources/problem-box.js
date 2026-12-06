@@ -22,11 +22,11 @@ export default async function problemBoxHandler(req, res) {
             courseName: data.courseName || '',
             details: data.details || '',
             images: Array.isArray(data.images) ? data.images : [],
-            seen: Boolean(data.isRead),
+            solved: data.solved === true,
             createdAt: data.createdAt?.toMillis?.() || 0,
           }
         })
-        .sort((x, y) => y.createdAt - x.createdAt)
+        .sort((x, y) => Number(x.solved) - Number(y.solved) || y.createdAt - x.createdAt)
         .slice(0, 30)
       return res.status(200).json({ reports })
     } catch (error) {
@@ -82,6 +82,7 @@ export default async function problemBoxHandler(req, res) {
       images,
       link: '',
       isRead: false,
+      solved: false,
       createdAt: FieldValue.serverTimestamp(),
     })
 

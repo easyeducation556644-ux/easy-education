@@ -164,7 +164,7 @@ export default function ProblemBox() {
                 <div key={report.id} className="rounded-xl border border-border bg-card p-4">
                   <div className="mb-1 flex items-start justify-between gap-2">
                     <p className="font-medium">{report.courseName}</p>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${report.seen ? "bg-green-500/10 text-green-500" : "bg-muted text-muted-foreground"}`}>{report.seen ? "দেখা হয়েছে" : "পাঠানো হয়েছে"}</span>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${report.solved ? "bg-green-500/10 text-green-500" : "bg-yellow-500/10 text-yellow-500"}`}>{report.solved ? "Solved" : "Pending"}</span>
                   </div>
                   {report.createdAt > 0 && <p className="mb-2 text-xs text-muted-foreground">{new Date(report.createdAt).toLocaleString()}</p>}
                   <p className="whitespace-pre-wrap break-words text-sm">{report.details}</p>

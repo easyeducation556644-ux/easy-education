@@ -66,6 +66,18 @@ export default function Notifications() {
     return null
   }
 
+  const setSolved = async (notificationId, solved) => {
+    try {
+      await updateDoc(doc(db, "notifications", notificationId), { solved, isRead: true })
+      const patch = (n) => (n.id === notificationId ? { ...n, solved, isRead: true } : n)
+      setNotifications((prev) => prev.map(patch))
+      setOpenProblem((current) => (current ? patch(current) : current))
+    } catch (error) {
+      console.error("Error updating problem status:", error)
+      toast({ variant: "error", title: "Error", description: "Could not update the status." })
+    }
+  }
+
   const markAsRead = async (notificationId) => {
     try {
       await updateDoc(doc(db, "notifications", notificationId), {
@@ -341,6 +353,16 @@ export default function Notifications() {
                         </button>
                       )}
                       
+                      {isProblem(notification) && (
+                        <button
+                          onClick={() => setSolved(notification.id, !notification.solved)}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors text-sm ${notification.solved ? "bg-green-500/15 text-green-500 hover:bg-green-500/25" : "bg-primary text-primary-foreground hover:bg-primary/90"}`}
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          {notification.solved ? "Solved ✓ (Undo)" : "Solved"}
+                        </button>
+                      )}
+
                       {!notification.isRead && (
                         <button
                           onClick={() => markAsRead(notification.id)}
@@ -382,6 +404,14 @@ export default function Notifications() {
               <button type="button" onClick={() => setOpenProblem(null)} className="rounded-lg p-2 hover:bg-muted" aria-label="Close">✕</button>
             </div>
             <p className="whitespace-pre-wrap break-words text-sm">{openProblem.details || openProblem.message}</p>
+            <button
+              type="button"
+              onClick={() => setSolved(openProblem.id, !openProblem.solved)}
+              className={`mt-4 flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm ${openProblem.solved ? "bg-green-500/15 text-green-500" : "bg-primary text-primary-foreground"}`}
+            >
+              <Check className="w-4 h-4" />
+              {openProblem.solved ? "Solved ✓ (Undo)" : "Mark as Solved"}
+            </button>
             {Array.isArray(openProblem.images) && openProblem.images.length > 0 && (
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {openProblem.images.map((url, index) => (
