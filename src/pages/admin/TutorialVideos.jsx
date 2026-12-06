@@ -2,13 +2,97 @@
 
 import { useEffect, useState } from "react"
 import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2, Video } from "lucide-react"
-import { doc, getDocFromServer, setDoc } from "../../lib/cacheV2Firestore"
+import { collection, doc, getDocFromServer, getDocs, setDoc, updateDoc } from "../../lib/cacheV2Firestore"
 import { db } from "../../lib/firebase"
 import { toast } from "../../hooks/use-toast"
 import { TUTORIAL_VIDEOS_DOC, youtubeIdFromUrl } from "../../lib/tutorialVideos"
 
 // Videos saved here (e.g. "how to buy a course") are shown first in the Demo Videos
 // section of every course page, before that course's own demo videos.
+function CourseDemoCleanup() {
+  const [scanning, setScanning] = useState(false)
+  const [found, setFound] = useState(null)
+  const [confirming, setConfirming] = useState(false)
+  const [progress, setProgress] = useState(null)
+
+  const scan = async () => {
+    setScanning(true)
+    setConfirming(false)
+    try {
+      const snapshot = await getDocs(collection(db, "courses"))
+      const withDemo = snapshot.docs
+        .map((item) => ({ id: item.id, title: item.data().title || "", demoVideos: item.data().demoVideos }))
+        .filter((item) => Array.isArray(item.demoVideos) && item.demoVideos.length > 0)
+      setFound({ total: snapshot.size, withDemo })
+    } catch (error) {
+      toast({ variant: "error", title: "Scan failed", description: error.message })
+    } finally {
+      setScanning(false)
+    }
+  }
+
+  const clearAll = async () => {
+    if (!found?.withDemo?.length) return
+    // Save a backup file first so nothing is lost for good.
+    const blob = new Blob([JSON.stringify(found.withDemo, null, 2)], { type: "application/json" })
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(blob)
+    link.download = `course-demo-videos-backup-${new Date().toISOString().slice(0, 10)}.json`
+    link.click()
+    URL.revokeObjectURL(link.href)
+
+    let done = 0
+    let failed = 0
+    setProgress({ done, failed, total: found.withDemo.length })
+    for (const course of found.withDemo) {
+      try {
+        await updateDoc(doc(db, "courses", course.id), { demoVideos: [] })
+        done += 1
+      } catch (error) {
+        console.error("Failed to clear demo videos:", course.id, error)
+        failed += 1
+      }
+      setProgress({ done, failed, total: found.withDemo.length })
+    }
+    setConfirming(false)
+    toast({ title: "Demo videos removed", description: `${done} course(s) cleared${failed ? `, ${failed} failed` : ""}.` })
+    scan()
+  }
+
+  return (
+    <div className="mt-8 rounded-xl border border-border bg-card p-4 space-y-3">
+      <div>
+        <h2 className="font-semibold">Remove old per-course demo videos</h2>
+        <p className="text-xs text-muted-foreground">
+          Clears the Demo Videos added inside individual courses, so only the videos above show on every course. A backup file is downloaded first.
+        </p>
+      </div>
+      <button onClick={scan} disabled={scanning} className="px-3 py-2 rounded-lg border border-border text-sm hover:bg-muted disabled:opacity-50">
+        {scanning ? "Scanning..." : "Scan courses"}
+      </button>
+      {found && (
+        <div className="space-y-2">
+          <p className="text-sm">{found.withDemo.length} of {found.total} courses have their own demo videos.</p>
+          {found.withDemo.length > 0 && !confirming && (
+            <button onClick={() => setConfirming(true)} className="px-3 py-2 rounded-lg bg-red-600 text-white text-sm hover:bg-red-700">
+              Remove from all {found.withDemo.length} courses
+            </button>
+          )}
+          {confirming && (
+            <div className="flex items-center gap-2">
+              <button onClick={clearAll} disabled={!!progress && progress.done + progress.failed < progress.total} className="px-3 py-2 rounded-lg bg-red-600 text-white text-sm hover:bg-red-700 disabled:opacity-50">
+                Yes, remove them now
+              </button>
+              <button onClick={() => setConfirming(false)} className="px-3 py-2 rounded-lg border border-border text-sm hover:bg-muted">Cancel</button>
+            </div>
+          )}
+          {progress && <p className="text-xs text-muted-foreground">{progress.done + progress.failed} / {progress.total} done{progress.failed ? `, ${progress.failed} failed` : ""}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function TutorialVideos() {
   const [videos, setVideos] = useState([])
   const [loading, setLoading] = useState(true)
@@ -155,6 +239,7 @@ export default function TutorialVideos() {
           })}
         </div>
       )}
+      <CourseDemoCleanup />
     </div>
   )
 }
