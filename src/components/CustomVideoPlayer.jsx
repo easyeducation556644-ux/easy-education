@@ -506,19 +506,14 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
             controls: 0,
             modestbranding: 1,
             rel: 0,
-            showinfo: 0,
             fs: 0,
             iv_load_policy: 3,
             disablekb: 1,
             playsinline: 1,
             origin: window.location.origin,
-            widget_referrer: window.location.origin,
             enablejsapi: 1,
             start: Math.floor(startAtRef.current || 0),
             cc_load_policy: 0,
-            autohide: 1,
-            color: "white",
-            branding: 0,
           },
           events: {
             onReady: (event) => {
@@ -529,6 +524,12 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
 
               clearReadyTimeout()
               playerRef.current = event.target
+              try {
+                // Same iframe attributes as a plain YouTube embed (keeps download managers quiet).
+                const frame = event.target.getIframe?.()
+                frame?.setAttribute("referrerpolicy", "strict-origin-when-cross-origin")
+                frame?.setAttribute("tabindex", "-1")
+              } catch { /* ignore */ }
               event.target.setVolume(volumeRef.current)
 
               const availableRates =
@@ -1703,6 +1704,8 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
             playsInline
             preload="auto"
             autoPlay
+            controlsList="nodownload noremoteplayback"
+            disableRemotePlayback
             onContextMenu={(e) => e.preventDefault()}
           />
         )}
