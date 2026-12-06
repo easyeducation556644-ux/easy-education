@@ -310,7 +310,7 @@ export default function Header() {
                   <Link
                     key={link.path}
                     to={link.path}
-                    className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-primary/10 transition-colors font-medium text-sm"
+                    className="flex items-center gap-2 px-3 xl:px-4 py-2 rounded-lg hover:bg-primary/10 transition-colors font-medium text-sm whitespace-nowrap"
                   >
                     <Icon className="w-4 h-4" />
                     <span>{link.name}</span>
