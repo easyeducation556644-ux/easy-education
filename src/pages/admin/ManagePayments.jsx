@@ -1,14 +1,16 @@
 "use client"
 import { toast } from "../../hooks/use-toast"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { motion } from "framer-motion"
-import { CreditCard, Check, X, Clock, Download, Trash2, Search, Calendar, ChevronLeft, ChevronRight } from "lucide-react"
+import { CreditCard, Check, X, Clock, Download, Trash2, Search, Calendar, ChevronLeft, ChevronRight, FileText } from "lucide-react"
 import { collection, getDocs, updateDoc, doc, setDoc, serverTimestamp, query, orderBy, deleteDoc, where, addDoc } from "firebase/firestore"
 import { db } from "../../lib/firebase"
 import { sendPaymentConfirmationEmail } from "../../lib/email"
 import ConfirmDialog from "../../components/ConfirmDialog"
 import { useAuth } from "../../contexts/AuthContext"
+import { allocateOrderId } from "../../lib/orderId"
+import { openInvoice } from "../../lib/invoice"
 
 const PAYMENTS_PER_PAGE = 10
 
@@ -22,6 +24,7 @@ export default function ManagePayments() {
   const [exportStartDate, setExportStartDate] = useState("")
   const [exportEndDate, setExportEndDate] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
+  const [view, setView] = useState("sales") // sales (every order) | requests (manual approve / reject)
 
   useEffect(() => {
     fetchPayments()
@@ -48,7 +51,9 @@ export default function ManagePayments() {
       variant: "default",
       onConfirm: async () => {
         try {
+          const orderFields = payment.orderId ? {} : await allocateOrderId().catch(() => ({}))
           await updateDoc(doc(db, "payments", payment.id), {
+            ...orderFields,
             status: "approved",
             approvedAt: serverTimestamp(),
             approvedBy: userProfile?.name || userProfile?.email || "Admin",
@@ -336,6 +341,40 @@ export default function ManagePayments() {
     )
   }
 
+  const sales = useMemo(() => buildSales(payments), [payments])
+  const [salesPage, setSalesPage] = useState(1)
+  const [salesSearch, setSalesSearch] = useState("")
+  const filteredSales = useMemo(() => {
+    const term = salesSearch.trim().toLowerCase()
+    return sales.filter((sale) => {
+      if (exportStartDate && sale.date < new Date(`${exportStartDate}T00:00:00`)) return false
+      if (exportEndDate && sale.date > new Date(`${exportEndDate}T23:59:59`)) return false
+      if (!term) return true
+      return [sale.orderId, sale.name, sale.email, sale.courseName, sale.accessLabel, sale.accessEmail]
+        .some((field) => String(field || "").toLowerCase().includes(term))
+    })
+  }, [sales, salesSearch, exportStartDate, exportEndDate])
+  const salesTotalPages = Math.max(1, Math.ceil(filteredSales.length / SALES_PER_PAGE))
+  const pagedSales = filteredSales.slice((salesPage - 1) * SALES_PER_PAGE, salesPage * SALES_PER_PAGE)
+  const salesRevenue = filteredSales.reduce((sum, sale) => sum + sale.amount, 0)
+  useEffect(() => { setSalesPage(1) }, [salesSearch, exportStartDate, exportEndDate])
+
+  const exportSalesCSV = () => {
+    if (filteredSales.length === 0) {
+      toast({ variant: "error", title: "No Data", description: "No sales to export for this filter" })
+      return
+    }
+    const headers = ["SL", "Order ID", "Name", "Email", "Course Name", "Amount", "Access Type", "Access Time and Date"]
+    const rows = filteredSales.map((sale) => [sale.serial, sale.orderId || "", sale.name, sale.email, sale.courses.join("; "), sale.amount, `${sale.accessLabel}${sale.accessEmail ? ` (${sale.accessEmail})` : ""}`, sale.dateText])
+    const csv = [headers.join(","), ...rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))].join("\n")
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" }))
+    link.download = `sales_${new Date().toISOString().split("T")[0]}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -344,13 +383,42 @@ export default function ManagePayments() {
     )
   }
 
+  const pendingCount = payments.filter((p) => p.status === "pending").length
+
   return (
     <div>
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2">
           <CreditCard className="w-6 h-6 sm:w-8 sm:h-8 text-primary" />
-          Manage Payments
+          Payments
         </h1>
+        <div className="flex gap-2">
+          <button onClick={() => setView("sales")} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${view === "sales" ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/80"}`}>Sales</button>
+          <button onClick={() => setView("requests")} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${view === "requests" ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/80"}`}>
+            Pending / Rejected{pendingCount > 0 && <span className="ml-2 rounded-full bg-yellow-500 px-2 py-0.5 text-xs text-black">{pendingCount}</span>}
+          </button>
+        </div>
+      </div>
+
+      {view === "sales" ? (
+        <SalesView
+          sales={pagedSales}
+          total={filteredSales.length}
+          revenue={salesRevenue}
+          search={salesSearch}
+          onSearch={setSalesSearch}
+          start={exportStartDate}
+          end={exportEndDate}
+          onStart={setExportStartDate}
+          onEnd={setExportEndDate}
+          page={salesPage}
+          totalPages={salesTotalPages}
+          onPage={setSalesPage}
+          onExport={exportSalesCSV}
+        />
+      ) : (
+      <>
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           <div className="flex flex-wrap gap-2">
             {["all", "pending", "approved", "rejected"].map((status) => (
@@ -601,6 +669,141 @@ export default function ManagePayments() {
         message={confirmDialog.message}
         variant={confirmDialog.variant}
       />
+      </>
+      )}
+    </div>
+  )
+}
+
+const SALES_PER_PAGE = 20
+
+function buildSales(payments) {
+  const approved = payments
+    .filter((payment) => payment.status === "approved")
+    .map((payment) => {
+      const date = payment.approvedAt?.toDate?.() || payment.submittedAt?.toDate?.() || new Date(0)
+      const courses = (payment.courses || []).map((course) => course.title).filter(Boolean)
+      const amount = Number(payment.finalAmount) || 0
+      const grantedBy = payment.grantedBy
+      const isManual = Boolean(grantedBy) || payment.couponCode === "MANUAL_ADMIN_GRANT" || /manual/i.test(payment.paymentMethod || "")
+      let accessLabel = amount === 0 ? "Free enrollment" : "Self purchase"
+      let accessEmail = ""
+      if (isManual) {
+        accessLabel = grantedBy?.name || payment.approvedBy || "Admin"
+        accessEmail = grantedBy?.email || ""
+      }
+      return {
+        id: payment.id,
+        orderId: payment.orderId || "",
+        name: payment.userName || "",
+        email: payment.userEmail || "",
+        courses,
+        courseName: courses.join(", "),
+        amount: isManual ? 0 : amount,
+        subtotal: isManual ? 0 : payment.subtotal,
+        discount: payment.discount || 0,
+        accessLabel,
+        accessEmail,
+        isAdminGrant: isManual,
+        date,
+        dateText: date.getTime() ? date.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }) : "—",
+      }
+    })
+    .sort((a, b) => a.date - b.date)
+  approved.forEach((sale, index) => { sale.serial = index + 1 })
+  return approved.reverse()
+}
+
+function SalesView({ sales, total, revenue, search, onSearch, start, end, onStart, onEnd, page, totalPages, onPage, onExport }) {
+  return (
+    <div>
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-md">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-xs text-muted-foreground">Orders</p>
+          <p className="text-2xl font-bold">{total}</p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-xs text-muted-foreground">Revenue</p>
+          <p className="text-2xl font-bold text-primary">৳{revenue.toLocaleString("en-US")}</p>
+        </div>
+      </div>
+
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Order ID, name, email, course..." className="w-full rounded-lg border border-border bg-card py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Calendar className="h-4 w-4 text-muted-foreground" />
+          <input type="date" value={start} onChange={(event) => onStart(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+          <span className="text-muted-foreground">–</span>
+          <input type="date" value={end} onChange={(event) => onEnd(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+          {(start || end) && <button onClick={() => { onStart(""); onEnd("") }} className="rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground">Clear</button>}
+          <button onClick={onExport} className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700">
+            <Download className="h-4 w-4" /> CSV
+          </button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="w-full min-w-[900px] text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <th className="px-3 py-3">SL</th>
+              <th className="px-3 py-3">Order ID</th>
+              <th className="px-3 py-3">Name</th>
+              <th className="px-3 py-3">Email</th>
+              <th className="px-3 py-3">Course Name</th>
+              <th className="px-3 py-3 text-right">Amount</th>
+              <th className="px-3 py-3">Access Type</th>
+              <th className="px-3 py-3">Access Time &amp; Date</th>
+              <th className="px-3 py-3 text-center">Invoice</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sales.map((sale) => (
+              <tr key={sale.id} className="border-b border-border last:border-b-0 hover:bg-muted/30">
+                <td className="px-3 py-3 text-muted-foreground">{sale.serial}</td>
+                <td className="px-3 py-3 font-mono text-xs whitespace-nowrap">{sale.orderId || "—"}</td>
+                <td className="px-3 py-3 font-medium">{sale.name}</td>
+                <td className="px-3 py-3 text-muted-foreground break-all">{sale.email}</td>
+                <td className="px-3 py-3 max-w-[260px]">{sale.courses.length ? sale.courses.map((title) => <p key={title}>{title}</p>) : "—"}</td>
+                <td className={`px-3 py-3 text-right font-semibold whitespace-nowrap ${sale.amount === 0 ? "text-muted-foreground" : "text-primary"}`}>৳{sale.amount}</td>
+                <td className="px-3 py-3">
+                  {sale.isAdminGrant ? (
+                    <>
+                      <p className="font-semibold">{sale.accessLabel}</p>
+                      {sale.accessEmail && <p className="text-xs text-muted-foreground">({sale.accessEmail})</p>}
+                    </>
+                  ) : (
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${sale.amount === 0 ? "bg-indigo-500/10 text-indigo-400" : "bg-green-500/10 text-green-500"}`}>{sale.accessLabel}</span>
+                  )}
+                </td>
+                <td className="px-3 py-3 whitespace-nowrap text-xs">{sale.dateText}</td>
+                <td className="px-3 py-3 text-center">
+                  <button onClick={() => openInvoice(sale) || toast({ variant: "error", title: "Pop-up blocked", description: "Allow pop-ups to download the invoice." })} className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs hover:bg-muted" title="Download invoice PDF">
+                    <FileText className="h-3.5 w-3.5" /> PDF
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {sales.length === 0 && (
+              <tr><td colSpan={9} className="px-3 py-12 text-center text-muted-foreground">No sales found</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {total > SALES_PER_PAGE && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+          <p className="text-xs text-muted-foreground sm:text-sm">Showing {(page - 1) * SALES_PER_PAGE + 1}–{Math.min(page * SALES_PER_PAGE, total)} of {total}</p>
+          <div className="flex items-center gap-2">
+            <button onClick={() => onPage(Math.max(1, page - 1))} disabled={page === 1} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs disabled:opacity-50"><ChevronLeft className="h-4 w-4" />Previous</button>
+            <span className="text-xs font-medium">Page {page} of {totalPages}</span>
+            <button onClick={() => onPage(Math.min(totalPages, page + 1))} disabled={page === totalPages} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs disabled:opacity-50">Next<ChevronRight className="h-4 w-4" /></button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

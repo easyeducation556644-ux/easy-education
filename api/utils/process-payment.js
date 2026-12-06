@@ -105,6 +105,17 @@ async function notifyAdminsOfEnrollment(enrollmentData) {
   }
 }
 
+// Sequential order numbers (EE000000001, EE000000002, ...) for every enrollment: paid, free or admin grant.
+async function allocateOrderId() {
+  const counterRef = db.collection('settings').doc('orderCounter');
+  return db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(counterRef);
+    const serial = Math.max(1, Number(snapshot.exists ? snapshot.data().next : 1) || 1);
+    transaction.set(counterRef, { next: serial + 1 }, { merge: true });
+    return { orderSerial: serial, orderId: `EE${String(serial).padStart(9, '0')}` };
+  });
+}
+
 export async function processPaymentAndEnrollUser(paymentData) {
   if (!db) {
     initializeFirebase();
@@ -175,6 +186,14 @@ export async function processPaymentAndEnrollUser(paymentData) {
     const isEkmivo = paymentData.paymentGateway === 'Ekmivo';
     if (isEkmivo) paymentRecord.status = 'processing';
     const paymentDocRef = isEkmivo ? db.collection('payments').doc('ekmivo_' + transactionId) : db.collection('payments').doc();
+    const existingOrder = isEkmivo ? await paymentDocRef.get() : null;
+    if (!(existingOrder?.exists && existingOrder.data().orderId)) {
+      try {
+        Object.assign(paymentRecord, await allocateOrderId());
+      } catch (orderError) {
+        console.error('Order ID allocation failed:', orderError);
+      }
+    }
     await paymentDocRef.set(paymentRecord, {merge:true});
     const paymentId = paymentDocRef.id;
 
