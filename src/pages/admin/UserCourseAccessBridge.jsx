@@ -113,6 +113,8 @@ function AccessModal({ mode, user, ourCourses, ourGranted, cpsCourses, cpsGrante
   )
 }
 
+let cpsCatalogCache = null
+
 export default function UserCourseAccessBridge({ children }) {
   const { currentUser } = useAuth()
   const [modal, setModal] = useState(null)
@@ -126,11 +128,10 @@ export default function UserCourseAccessBridge({ children }) {
   const token = async () => currentUser?.getIdToken?.().catch(() => null)
 
   const loadAccess = async (targetUser) => {
-    const [courseSnapshot, paymentSnapshot, entitlementSnapshot, authToken] = await Promise.all([
+    const [courseSnapshot, paymentSnapshot, entitlementSnapshot] = await Promise.all([
       getDocs(collection(db, "courses")),
       getDocs(query(collection(db, "payments"), where("userId", "==", targetUser.id))),
       getDocs(query(collection(db, "cpsEntitlements"), where("userId", "==", targetUser.id))),
-      token(),
     ])
     const localCourses = courseSnapshot.docs.map((item) => ({ id: item.id, ...item.data() })).filter((item) => item.courseFormat !== "cps")
     const grantedMap = new Map()
@@ -143,18 +144,22 @@ export default function UserCourseAccessBridge({ children }) {
       .filter((item) => item.status !== "revoked" && (item.accessType === "permanent" || Number(item.expiresAtMs || 0) === 0))
       .map((item) => ({ id: normalize(item.cpsCourseId || item.courseId), title: item.courseTitle || "CPS Course" }))
 
-    let remoteCps = []
-    if (authToken) {
-      const response = await fetch("/api/cps?action=catalog", { headers: { Authorization: `Bearer ${authToken}` } }).catch(() => null)
-      if (response?.ok) {
-        const payload = await response.json().catch(() => ({}))
-        remoteCps = (payload.courses || []).map((course) => ({ id: normalize(course.id).replace(/^cps:/, ""), title: course.title || "CPS Course" }))
-      }
-    }
     setOurCourses(localCourses)
     setOurGranted([...grantedMap.values()])
-    setCpsCourses(remoteCps)
     setCpsGranted(permanentCps)
+    // The remote CPS catalog is slow; show the modal now and fill it in when it arrives.
+    if (cpsCatalogCache) setCpsCourses(cpsCatalogCache)
+    loadCpsCatalog()
+  }
+
+  const loadCpsCatalog = async () => {
+    const authToken = await token()
+    if (!authToken) return
+    const response = await fetch("/api/cps?action=catalog", { headers: { Authorization: `Bearer ${authToken}` } }).catch(() => null)
+    if (!response?.ok) return
+    const payload = await response.json().catch(() => ({}))
+    cpsCatalogCache = (payload.courses || []).map((course) => ({ id: normalize(course.id).replace(/^cps:/, ""), title: course.title || "CPS Course" }))
+    setCpsCourses(cpsCatalogCache)
   }
 
   const resolveRowUser = async (button) => {
