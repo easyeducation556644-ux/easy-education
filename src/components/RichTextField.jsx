@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { AlignCenter, AlignLeft, AlignRight, Bold, Eraser, Italic, Strikethrough, Underline } from "lucide-react"
+import { AlignCenter, AlignLeft, AlignRight, Bold, Eraser, Italic, List, ListOrdered, Strikethrough, Underline } from "lucide-react"
 import { sanitizeRichText } from "../lib/richText"
 
 const SIZES = [
@@ -105,6 +105,8 @@ export default function RichTextField({ value, onChange, placeholder, minHeight 
         {button(AlignLeft, "বাম দিকে", "justifyLeft")}
         {button(AlignCenter, "মাঝে", "justifyCenter")}
         {button(AlignRight, "ডান দিকে", "justifyRight")}
+        {button(List, "বুলেট লিস্ট", "insertUnorderedList")}
+        {button(ListOrdered, "নম্বর লিস্ট", "insertOrderedList")}
         {button(Eraser, "ফরম্যাট মুছুন", "removeFormat")}
       </div>
       <div
@@ -114,7 +116,7 @@ export default function RichTextField({ value, onChange, placeholder, minHeight 
         onInput={emit}
         onBlur={emit}
         data-placeholder={placeholder}
-        className="px-3 py-2 text-sm outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground"
+        className="px-3 py-2 text-sm outline-none [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-primary [&_a]:underline empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground"
         style={{ minHeight }}
       />
     </div>

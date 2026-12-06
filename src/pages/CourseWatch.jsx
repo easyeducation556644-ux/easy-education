@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { richTextToDisplayHtml } from "../lib/richText"
 import { useParams, useNavigate, Link } from "react-router-dom"
 import {
   Eye,
@@ -279,9 +280,23 @@ export default function CourseWatch() {
   // Only real playback is counted (seeking ahead does not add time); the running total is kept
   // per device in localStorage, and one userProgress doc is written when the 50% mark is reached.
   const watchProgressRef = useRef({ key: null, seconds: 0, last: 0, done: false, savedAt: 0 })
+  // Where the student stopped, so coming back to a class continues from there (per device).
+  const resumeKey = currentUser?.uid && currentClass?.id ? `ee_resume_${currentUser.uid}_${currentClass.id}` : null
+  const resumeAt = useMemo(() => {
+    if (!resumeKey) return 0
+    try { return Number(localStorage.getItem(resumeKey)) || 0 } catch { return 0 }
+  }, [resumeKey])
+  const lastResumeSaveRef = useRef(0)
   const handlePlayerTime = (time, duration) => {
     if (!currentUser?.uid || !actualCourseId || !currentClass?.id) return
     if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0) return
+    if (resumeKey && Math.abs(time - lastResumeSaveRef.current) >= 5) {
+      lastResumeSaveRef.current = time
+      try {
+        if (time > 10 && time < duration - 20) localStorage.setItem(resumeKey, String(Math.floor(time)))
+        else localStorage.removeItem(resumeKey)
+      } catch { /* storage unavailable */ }
+    }
     const key = `${currentUser.uid}_${actualCourseId}_${currentClass.id}`
     const storageKey = `ee_watch_progress_${key}`
     const state = watchProgressRef.current
@@ -444,6 +459,7 @@ export default function CourseWatch() {
                   onNext={handleNextVideo}
                   onPrevious={handlePreviousVideo}
                   onTimeUpdate={handlePlayerTime}
+                  startAt={resumeAt}
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-white"><div className="text-center"><Play className="w-16 h-16 mx-auto mb-4 opacity-50" /><p>No video available</p></div></div>
@@ -486,7 +502,7 @@ export default function CourseWatch() {
               {/* Left: only the title and (when set) the topic */}
               <div className="min-w-0 flex-1">
                 <h1 className="text-xl sm:text-2xl font-bold break-words">{currentClass?.title || "Select a class to watch"}</h1>
-                {currentClass?.topic && <p className="mt-2 text-base sm:text-lg text-muted-foreground font-medium">{currentClass.topic}</p>}
+                {currentClass?.topic && <div className="mt-2 text-base sm:text-lg text-muted-foreground font-medium break-words [&_a]:text-primary [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5" dangerouslySetInnerHTML={{ __html: richTextToDisplayHtml(currentClass.topic) }} />}
               </div>
               {/* Right: views, with the class details underneath */}
               {currentClass && (

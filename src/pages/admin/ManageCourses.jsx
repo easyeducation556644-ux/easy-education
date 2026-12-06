@@ -123,8 +123,16 @@ export default function ManageCourses() {
   const [presetName, setPresetName] = useState("")
   const [savingPreset, setSavingPreset] = useState(false)
 
+  const [isDarkTheme, setIsDarkTheme] = useState(() => document.documentElement.classList.contains("dark"))
+  useEffect(() => {
+    const observer = new MutationObserver(() => setIsDarkTheme(document.documentElement.classList.contains("dark")))
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+    return () => observer.disconnect()
+  }, [])
+
   const editorConfig = useMemo(
     () => ({
+      theme: isDarkTheme ? "dark" : "default",
       readonly: false,
       placeholder: "Enter course description...",
       height: 300,
@@ -139,28 +147,18 @@ export default function ManageCourses() {
       askBeforePasteHTML: false,
       askBeforePasteFromWord: false,
       buttons: [
-        "bold",
-        "italic",
-        "underline",
-        "strikethrough",
-        "|",
-        "ul",
-        "ol",
-        "|",
-        "font",
-        "fontsize",
-        "paragraph",
-        "|",
-        "align",
-        "|",
-        "link",
-        "image",
-        "|",
-        "undo",
-        "redo",
+        "bold", "italic", "underline", "strikethrough", "|",
+        "font", "fontsize", "paragraph", "|",
+        "brush", "|",
+        "ul", "ol", "outdent", "indent", "|",
+        "align", "|",
+        "link", "image", "table", "hr", "|",
+        "superscript", "subscript", "eraser", "copyformat", "|",
+        "undo", "redo", "|",
+        "fullsize", "source",
       ],
     }),
-    []
+    [isDarkTheme]
   )
 
   useEffect(() => {
@@ -679,6 +677,7 @@ export default function ManageCourses() {
                     <label className="block text-sm font-medium mb-1.5">Description</label>
                     <div className="border border-border rounded-lg overflow-hidden">
                       <JoditEditor
+                        key={isDarkTheme ? "dark" : "light"}
                         ref={editor}
                         value={formData.description}
                         config={editorConfig}
@@ -688,67 +687,6 @@ export default function ManageCourses() {
                         onChange={(newContent) => {}}
                       />
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-1.5">Tags (Max 6)</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={tagInput}
-                        onChange={(e) => setTagInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            if (tagInput.trim() && formData.tags.length < 6 && !formData.tags.includes(tagInput.trim())) {
-                              setFormData({ ...formData, tags: [...formData.tags, tagInput.trim()] })
-                              setTagInput("")
-                            }
-                          }
-                        }}
-                        className="flex-1 px-3 py-2 bg-input border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
-                        placeholder="Type a tag and press Enter"
-                        disabled={formData.tags.length >= 6}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (tagInput.trim() && formData.tags.length < 6 && !formData.tags.includes(tagInput.trim())) {
-                            setFormData({ ...formData, tags: [...formData.tags, tagInput.trim()] })
-                            setTagInput("")
-                          }
-                        }}
-                        disabled={!tagInput.trim() || formData.tags.length >= 6}
-                        className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-                      >
-                        Add
-                      </button>
-                    </div>
-                    {formData.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {formData.tags.map((tag, index) => (
-                          <span
-                            key={index}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 text-primary text-xs rounded-full"
-                          >
-                            <Tag className="w-3 h-3" />
-                            {tag}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setFormData({ ...formData, tags: formData.tags.filter((_, i) => i !== index) })
-                              }}
-                              className="hover:text-red-500 transition-colors"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {formData.tags.length}/6 tags added
-                    </p>
                   </div>
 
                   <div>
@@ -901,42 +839,6 @@ export default function ManageCourses() {
 
                 {/* Right Column */}
                 <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Instructors</label>
-                    <div className="grid grid-cols-2 gap-2 p-3 bg-muted/30 rounded-lg border border-border max-h-48 overflow-y-auto">
-                      {teachers.length > 0 ? (
-                        teachers.map((teacher) => (
-                          <label
-                            key={teacher.id}
-                            className="flex items-center gap-2 p-2 rounded hover:bg-muted/50 cursor-pointer transition-colors"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={formData.instructors.includes(teacher.name)}
-                              onChange={(e) => {
-                                const newInstructors = e.target.checked
-                                  ? [...formData.instructors, teacher.name]
-                                  : formData.instructors.filter((name) => name !== teacher.name)
-                                setFormData({ ...formData, instructors: newInstructors })
-                              }}
-                              className="w-4 h-4 rounded border-border text-primary focus:ring-2 focus:ring-primary"
-                            />
-                            <span className="text-xs truncate">{teacher.name}</span>
-                          </label>
-                        ))
-                      ) : (
-                        <p className="text-xs text-muted-foreground col-span-full text-center py-2">
-                          No teachers available
-                        </p>
-                      )}
-                    </div>
-                    {formData.instructors.length > 0 && (
-                      <p className="text-xs text-muted-foreground mt-1.5">
-                        Selected: {formData.instructors.join(", ")}
-                      </p>
-                    )}
-                  </div>
-
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium mb-1.5">Categories</label>
@@ -965,18 +867,6 @@ export default function ManageCourses() {
                       <p className="mt-1.5 text-xs text-muted-foreground">
                         Select one or more categories.
                       </p>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium mb-1.5">Course Type</label>
-                      <select
-                        value={formData.type}
-                        onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                        className="w-full px-3 py-2 bg-input border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
-                      >
-                        <option value="subject">Subject</option>
-                        <option value="batch">Batch</option>
-                      </select>
                     </div>
 
                     <div>

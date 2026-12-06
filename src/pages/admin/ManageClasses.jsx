@@ -8,7 +8,9 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
+  setDoc,
   query,
   serverTimestamp,
   updateDoc,
@@ -18,6 +20,7 @@ import { db } from "../../lib/firebase"
 import { uploadImageToImgBB } from "../../lib/imgbb"
 import { useExam } from "../../contexts/ExamContext"
 import ConfirmDialog from "../../components/ConfirmDialog"
+import RichTextField from "../../components/RichTextField"
 import { useAuth } from "../../contexts/AuthContext"
 import { toast } from "../../hooks/use-toast"
 import {
@@ -163,6 +166,35 @@ export default function ManageClasses() {
 
   const fullAdmin = isFullAdmin(userProfile)
   const canArchiveExams = fullAdmin || hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.EXAMS)
+
+  const [resourceLabels, setResourceLabels] = useState([])
+  const [newResourceLabel, setNewResourceLabel] = useState("")
+
+  useEffect(() => {
+    getDoc(doc(db, "settings", "resourceLabels"))
+      .then((snapshot) => {
+        const saved = snapshot.exists() ? snapshot.data()?.labels : []
+        setResourceLabels(Array.isArray(saved) ? saved.filter(Boolean) : [])
+      })
+      .catch((error) => console.error("Could not load resource labels:", error))
+  }, [])
+
+  const saveResourceLabels = async (labels) => {
+    setResourceLabels(labels)
+    try {
+      await setDoc(doc(db, "settings", "resourceLabels"), { labels })
+    } catch (error) {
+      console.error("Could not save resource labels:", error)
+      toast({ variant: "error", title: "Could not save label", description: error.message })
+    }
+  }
+
+  const addResourceLabel = () => {
+    const label = newResourceLabel.trim()
+    if (!label || resourceLabels.includes(label)) return
+    saveResourceLabels([...resourceLabels, label])
+    setNewResourceLabel("")
+  }
 
   useEffect(() => {
     Promise.all([fetchCourses(), fetchSubjects(), fetchChapters(), fetchTeachers()]).finally(() => setLoading(false))
@@ -999,9 +1031,17 @@ export default function ManageClasses() {
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid md:grid-cols-2 gap-4">
                 <TextField label="Class title" required value={formData.title} onChange={(value) => setFormData((data) => ({ ...data, title: value }))} />
-                <TextField label="Topic" value={formData.topic} onChange={(value) => setFormData((data) => ({ ...data, topic: value }))} />
-                <TextField label="Duration" value={formData.duration} onChange={(value) => setFormData((data) => ({ ...data, duration: value }))} placeholder="e.g. 1:26:18" />
                 <TextField label="Order" type="number" value={formData.order} onChange={(value) => setFormData((data) => ({ ...data, order: value }))} />
+              </div>
+
+              <div>
+                <span className="block text-sm font-medium mb-1.5">Topic</span>
+                <RichTextField
+                  value={formData.topic}
+                  onChange={(value) => setFormData((data) => ({ ...data, topic: value }))}
+                  placeholder="Write the topic. Pasted links (e.g. Google Drive) become clickable for students."
+                  minHeight={110}
+                />
               </div>
 
               <label className="block">
@@ -1012,24 +1052,32 @@ export default function ManageClasses() {
                 </select>
               </label>
 
-              <div className="grid md:grid-cols-2 gap-4">
-                <MultiSelect label="Subjects" options={courseSubjects.map((item) => item.title || item.name).filter(Boolean)} selected={formData.subject} onToggle={(value) => setFormData((data) => ({ ...data, subject: data.subject.includes(value) ? data.subject.filter((item) => item !== value) : [...data.subject, value] }))} />
-                <MultiSelect label="Chapters" options={courseChapters.map((item) => item.title || item.name).filter(Boolean)} selected={formData.chapter} onToggle={(value) => setFormData((data) => ({ ...data, chapter: data.chapter.includes(value) ? data.chapter.filter((item) => item !== value) : [...data.chapter, value] }))} />
-              </div>
-
-              <MultiSelect label="Teachers" options={teachers.map((item) => item.name || item.title).filter(Boolean)} selected={formData.teacherName} onToggle={(value) => setFormData((data) => ({ ...data, teacherName: data.teacherName.includes(value) ? data.teacherName.filter((item) => item !== value) : [...data.teacherName, value] }))} />
-
               <div>
                 <label className="block text-sm font-medium mb-2">Video source</label>
-                <div className="flex flex-wrap gap-2 mb-3">{["youtube", "drive", "dailymotion", "rumble", "hls"].map((type) => <button key={type} type="button" onClick={() => setVideoType(type)} className={`px-3 py-1.5 rounded-lg text-sm capitalize ${videoType === type ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{type}</button>)}</div>
+                <div className="flex flex-wrap gap-2 mb-3">{["youtube", "drive", "rumble", "hls"].map((type) => <button key={type} type="button" onClick={() => setVideoType(type)} className={`px-3 py-1.5 rounded-lg text-sm capitalize ${videoType === type ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{type}</button>)}</div>
                 <TextField label={`${videoType} URL`} required value={formData[`${videoType}Link`] || ""} onChange={(value) => setFormData((data) => ({ ...data, [`${videoType}Link`]: value }))} placeholder="https://..." />
               </div>
 
               <ImageField label="Class image" type={formData.imageType} link={formData.imageLink} onType={(value) => setFormData((data) => ({ ...data, imageType: value }))} onLink={(value) => setFormData((data) => ({ ...data, imageLink: value }))} onFile={setImageFile} />
-              <ImageField label="Teacher image" type={formData.teacherImageType} link={formData.teacherImageLink} onType={(value) => setFormData((data) => ({ ...data, teacherImageType: value }))} onLink={(value) => setFormData((data) => ({ ...data, teacherImageLink: value }))} onFile={setTeacherImageFile} />
 
               <div>
                 <div className="flex items-center justify-between mb-2"><label className="text-sm font-medium">Resource links</label><button type="button" onClick={() => setFormData((data) => ({ ...data, resourceLinks: [...data.resourceLinks, { label: "", url: "" }] }))} className="text-sm text-primary">+ Add resource</button></div>
+                <div className="mb-3 rounded-lg border border-border bg-muted/30 p-3 space-y-2">
+                  <p className="text-xs text-muted-foreground">Saved labels: click one to add a resource with that label, then paste the link.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {resourceLabels.map((label) => (
+                      <span key={label} className="inline-flex items-center rounded-full border border-border bg-background text-sm">
+                        <button type="button" onClick={() => setFormData((data) => ({ ...data, resourceLinks: [...data.resourceLinks, { label, url: "" }] }))} className="pl-3 pr-2 py-1 hover:text-primary">+ {label}</button>
+                        <button type="button" title="Remove this label" onClick={() => saveResourceLabels(resourceLabels.filter((item) => item !== label))} className="pr-2 text-muted-foreground hover:text-red-500"><X className="w-3 h-3" /></button>
+                      </span>
+                    ))}
+                    {resourceLabels.length === 0 && <span className="text-xs text-muted-foreground">No saved labels yet.</span>}
+                  </div>
+                  <div className="flex gap-2">
+                    <input value={newResourceLabel} onChange={(event) => setNewResourceLabel(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addResourceLabel() } }} placeholder="New label (e.g. Lecture Sheet)" className="flex-1 px-3 py-1.5 bg-background border border-border rounded-lg text-sm" />
+                    <button type="button" onClick={addResourceLabel} disabled={!newResourceLabel.trim()} className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm disabled:opacity-50">Save label</button>
+                  </div>
+                </div>
                 <div className="space-y-2">{formData.resourceLinks.map((resource, index) => <div key={index} className="grid grid-cols-[1fr_2fr_auto] gap-2"><input value={resource.label || ""} onChange={(event) => setFormData((data) => ({ ...data, resourceLinks: data.resourceLinks.map((item, i) => i === index ? { ...item, label: event.target.value } : item) }))} placeholder="Label" className="px-3 py-2 bg-background border border-border rounded-lg text-sm" /><input value={resource.url || ""} onChange={(event) => setFormData((data) => ({ ...data, resourceLinks: data.resourceLinks.map((item, i) => i === index ? { ...item, url: event.target.value } : item) }))} placeholder="https://..." className="px-3 py-2 bg-background border border-border rounded-lg text-sm" /><button type="button" onClick={() => setFormData((data) => ({ ...data, resourceLinks: data.resourceLinks.filter((_, i) => i !== index) }))} className="p-2 text-red-500"><X className="w-4 h-4" /></button></div>)}</div>
               </div>
 

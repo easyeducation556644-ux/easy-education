@@ -130,7 +130,11 @@ function loadHlsApi() {
   return hlsApiPromise
 }
 
-function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, streamType, poster, qualitySources }) {
+const ctrlBtn = "grid shrink-0 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/10 backdrop-blur-sm transition-all hover:bg-white/20 hover:ring-white/30"
+
+function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, streamType, poster, qualitySources, startAt }) {
+  const startAtRef = useRef(Number(startAt) || 0)
+  startAtRef.current = Number(startAt) || 0
   const [playing, setPlaying] = useState(false)
   const [volume, setVolume] = useState(100)
   const [currentTime, setCurrentTime] = useState(0)
@@ -161,6 +165,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
   const [quality, setQuality] = useState("auto")
   const [settingsView, setSettingsView] = useState("main")
   const [miniPlayer, setMiniPlayer] = useState(false)
+  const ctrlSize = miniPlayer ? "h-7 w-7" : "h-8 w-8 sm:h-9 sm:w-9"
   const [hlsLevels, setHlsLevels] = useState([])
   const [sourceOverride, setSourceOverride] = useState(null)
   const [stageSize, setStageSize] = useState({ w: 0, h: 0 })
@@ -243,7 +248,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
     setSourceOverride(null)
     setYtEnded(false)
     setSettingsView("main")
-    resumeTimeRef.current = 0
+    resumeTimeRef.current = startAtRef.current
     pendingSeekRef.current = 0
     currentTimeRef.current = 0
     setError(null)
@@ -304,7 +309,15 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
     setShowSettings(false)
     if (isYouTube) {
       try {
+        const resumeAt = currentTimeRef.current
         playerRef.current?.setPlaybackQuality?.(YT_QUALITY_NAMES[value] || "default")
+        // Changing quality must never move the playhead: put it back if YouTube jumped.
+        setTimeout(() => {
+          try {
+            const now = playerRef.current?.getCurrentTime?.()
+            if (resumeAt > 3 && Number.isFinite(now) && Math.abs(now - resumeAt) > 3) playerRef.current.seekTo(resumeAt, true)
+          } catch { /* ignore */ }
+        }, 1200)
       } catch {
         // Quality hint is best-effort; the stage size drives the real choice.
       }
@@ -501,6 +514,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
             origin: window.location.origin,
             widget_referrer: window.location.origin,
             enablejsapi: 1,
+            start: Math.floor(startAtRef.current || 0),
             cc_load_policy: 0,
             autohide: 1,
             color: "white",
@@ -788,6 +802,10 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
     const handleLoadedMetadata = () => {
       if (Number.isFinite(video.duration)) {
         setDuration(video.duration)
+      }
+      if (resumeTimeRef.current > 0) {
+        try { video.currentTime = resumeTimeRef.current } catch { /* ignore */ }
+        resumeTimeRef.current = 0
       }
       setLoading(false)
     }
@@ -1905,7 +1923,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}
                     onClick={handlePlayPause}
-                    className="text-white hover:text-red-500 transition-colors p-1"
+                    className={`${ctrlBtn} ${miniPlayer ? "h-8 w-8" : "h-10 w-10 sm:h-11 sm:w-11"} !bg-gradient-to-br from-red-500 to-rose-600 !ring-red-400/40 shadow-lg shadow-red-600/30 hover:!from-red-400 hover:!to-rose-500`}
                     aria-label={playing ? "Pause" : "Play"}
                   >
                     {playing ? (
@@ -1915,12 +1933,12 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                     )}
                   </motion.button>
 
-                  <div className="flex items-center gap-0 sm:gap-1 md:gap-2 border-l border-white/20 pl-1.5 md:pl-3">
+                  <div className={`flex items-center gap-1 md:gap-2 ${miniPlayer ? "" : "border-l border-white/20 pl-1.5 md:pl-3"}`}>
                     <motion.button
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
                       onClick={skipBackward}
-                      className="text-white hover:text-red-500 transition-colors p-0.5 md:p-1 relative"
+                      className={`${ctrlBtn} ${ctrlSize} relative`}
                       aria-label="Skip backward 10 seconds"
                     >
                       <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 lg:w-6 lg:h-6" />
@@ -1931,7 +1949,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
                       onClick={skipForward}
-                      className="text-white hover:text-red-500 transition-colors p-0.5 md:p-1 relative"
+                      className={`${ctrlBtn} ${ctrlSize} relative`}
                       aria-label="Skip forward 10 seconds"
                     >
                       <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 md:w-5 md:h-5 lg:w-6 lg:h-6" />
@@ -1939,24 +1957,24 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                     </motion.button>
                   </div>
 
-                  <div className="relative flex items-center gap-1 border-l border-white/20 pl-1.5 sm:gap-2 sm:pl-3" ref={volumeSliderRef}>
+                  <div className={`relative flex items-center gap-1 sm:gap-2 ${miniPlayer ? "" : "border-l border-white/20 pl-1.5 sm:pl-3"}`} ref={volumeSliderRef}>
                     <motion.button
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
                       onClick={() => {
-                        if (window.innerWidth < 768) {
+                        if (!miniPlayer && window.innerWidth < 768) {
                           setShowVolumeSlider(!showVolumeSlider)
                         } else {
                           handleToggleMute()
                         }
                       }}
-                      className="text-white hover:text-red-500 transition-colors p-1"
+                      className={`${ctrlBtn} ${ctrlSize}`}
                       aria-label={volume === 0 ? "Unmute" : "Mute"}
                     >
                       {volume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
                     </motion.button>
 
-                    <div className="hidden md:flex items-center gap-2">
+                    <div className={miniPlayer ? "hidden" : "hidden md:flex items-center gap-2"}>
                       <div className="relative w-20 volume-slider-container bg-white/20 rounded-full cursor-pointer">
                         <div
                           className="absolute h-full bg-white rounded-full transition-all"
@@ -2012,9 +2030,11 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                     </AnimatePresence>
                   </div>
 
-                  <div className="whitespace-nowrap border-l border-white/20 pl-1.5 text-[10px] font-medium text-white sm:pl-3 sm:text-sm">
-                    {formatTime(currentTime)} / {formatTime(duration)}
-                  </div>
+                  {!miniPlayer && (
+                    <div className="whitespace-nowrap border-l border-white/20 pl-1.5 text-[10px] font-medium text-white sm:pl-3 sm:text-sm">
+                      {formatTime(currentTime)} / {formatTime(duration)}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1 sm:gap-3">
@@ -2023,7 +2043,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.9 }}
                       onClick={() => { setSettingsView("main"); setShowSettings(!showSettings) }}
-                      className="text-white hover:text-red-500 transition-colors p-1"
+                      className={`${ctrlBtn} ${ctrlSize}`}
                       aria-label="Settings"
                     >
                       <span className="relative block">
@@ -2042,6 +2062,13 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: 10, scale: 0.9 }}
                           className="absolute bottom-full right-0 mb-3 bg-black/95 backdrop-blur-xl rounded-xl p-2 min-w-[200px] shadow-2xl border border-white/10"
+                          onClick={(event) => event.stopPropagation()}
+                          onDoubleClick={(event) => event.stopPropagation()}
+                          onMouseDown={(event) => event.stopPropagation()}
+                          onMouseUp={(event) => event.stopPropagation()}
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onTouchStart={(event) => event.stopPropagation()}
+                          onTouchEnd={(event) => event.stopPropagation()}
                         >
                           {settingsView === "main" ? (
                             <div className="space-y-1">
@@ -2125,7 +2152,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.9 }}
                     onClick={toggleMiniPlayer}
-                    className={`transition-colors p-1 ${miniPlayer ? "text-red-500" : "text-white hover:text-red-500"}`}
+                    className={`${ctrlBtn} ${ctrlSize} ${miniPlayer ? "!bg-red-500/30 !ring-red-400/60" : ""}`}
                     aria-label="Mini player"
                     title="Mini player (কোণায় ছোট করে চালান)"
                   >
@@ -2139,7 +2166,7 @@ function PlayerCore({ url, onNext, onPrevious, onTimeUpdate, forceProvider, stre
                       setMiniPlayer(false)
                       handleFullscreen()
                     }}
-                    className="text-white hover:text-red-500 transition-colors p-1"
+                    className={`${ctrlBtn} ${ctrlSize}`}
                     aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
                   >
                     {fullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
