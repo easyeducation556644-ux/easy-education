@@ -43,6 +43,7 @@ export default function CourseChapters() {
   const [actualCourseId, setActualCourseId] = useState(null)
   const [chapters, setChapters] = useState([])
   const [chapterData, setChapterData] = useState([])
+  const [archiveImages, setArchiveImages] = useState({})
   const [subjects, setSubjects] = useState([])
   const [subjectData, setSubjectData] = useState([])
   const [classGroups, setClassGroups] = useState([])
@@ -238,6 +239,15 @@ export default function CourseChapters() {
         if (isArchiveRoot) {
           const archivedClasses = allArchivedClasses
           classesData = archivedClasses
+          // Folder images copied along when classes were archived from another course.
+          const imageByChapter = {}
+          archivedClasses.forEach((cls) => {
+            if (!cls.archiveFolderImage) return
+            ;(Array.isArray(cls.chapter) ? cls.chapter : [cls.chapter]).forEach((name) => {
+              if (name && !imageByChapter[name]) imageByChapter[name] = cls.archiveFolderImage
+            })
+          })
+          setArchiveImages(imageByChapter)
 
           if ((courseData.type || "subject") === "subject") {
             const archivedChapterNames = [
@@ -631,7 +641,8 @@ export default function CourseChapters() {
               })
             : chapters.map((chapterName, index) => {
                 const chapterInfo = chapterData.find(c => c.title === chapterName)
-                const hasImage = chapterInfo?.imageUrl
+                const chapterImage = chapterInfo?.imageUrl || archiveImages[chapterName] || ""
+                const hasImage = Boolean(chapterImage)
                 
                 return (
                   <motion.button
@@ -661,7 +672,7 @@ export default function CourseChapters() {
                       <div className="relative">
                         <div className="aspect-video bg-gradient-to-br from-primary/20 to-secondary/20 relative overflow-hidden">
                           <img
-                            src={chapterInfo.imageUrl}
+                            src={chapterImage}
                             alt={chapterName}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             loading="lazy"
@@ -669,18 +680,20 @@ export default function CourseChapters() {
                         </div>
                         <div className="p-6">
                           <h3 className="text-xl font-bold mb-2 group-hover:text-primary transition-colors">{chapterName}</h3>
-                          {chapterInfo.description && (
+                          {chapterInfo?.description && (
                             <p className="text-sm text-muted-foreground line-clamp-2">{chapterInfo.description}</p>
                           )}
                         </div>
                       </div>
                     ) : (
-                      <div className="relative p-6">
-                        <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors">
-                          <BookOpen className="w-6 h-6 text-primary" />
+                      <div className="relative">
+                        <div className="aspect-video bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center">
+                          <BookOpen className="w-12 h-12 text-primary/60" />
                         </div>
-                        <h3 className="text-xl font-bold mb-2 group-hover:text-primary transition-colors">{chapterName}</h3>
-                        <p className="text-sm text-muted-foreground">Click to view classes</p>
+                        <div className="p-6">
+                          <h3 className="text-xl font-bold mb-2 group-hover:text-primary transition-colors">{chapterName}</h3>
+                          <p className="text-sm text-muted-foreground">Click to view classes</p>
+                        </div>
                       </div>
                     )}
                   </motion.button>

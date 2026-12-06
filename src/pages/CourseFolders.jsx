@@ -268,7 +268,9 @@ export default function CourseFolders() {
                     onClick={() => navigate(`/course/${courseId}/subjects/archive/chapters`)}
                     className="group h-full flex flex-col justify-start items-stretch bg-card border border-slate-300 dark:border-border rounded-xl shadow-[0_6px_18px_-6px_rgba(15,23,42,0.32)] dark:shadow-none hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_18px_36px_-12px_rgba(15,23,42,0.35)] dark:hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.8)] transition-all duration-300 ease-out overflow-hidden text-left"
                   >
-                    <div className="w-full aspect-video bg-orange-500/10 flex items-center justify-center"><Archive className="w-14 h-14 text-orange-500" /></div>
+                    <div className="w-full aspect-video bg-orange-500/10 flex items-center justify-center overflow-hidden">
+                      {course.archiveImageUrl ? <img src={course.archiveImageUrl} alt="Archive" className="w-full h-full object-cover" loading="lazy" /> : <Archive className="w-14 h-14 text-orange-500" />}
+                    </div>
                     <div className="flex-1 p-4 border-t border-slate-200 dark:border-border bg-gradient-to-b from-slate-50 to-slate-100 dark:from-transparent dark:to-transparent">
                       <h3 className="text-lg font-bold group-hover:text-primary">Archive</h3>
                       <p className="text-xs text-muted-foreground mt-1">{archivedCount} class{archivedCount === 1 ? "" : "es"}</p>
