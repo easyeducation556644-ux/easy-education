@@ -391,7 +391,7 @@ export default function ManageAdministration() {
                 {!user.role || user.role === "user" ? "Assign Role" : "Change Role"}
               </button>
               {user.role && user.role !== "user" && (
-                <button onClick={() => handleDowngrade(user)} className="px-2.5 py-1.5 text-xs border border-red-500/30 text-red-500 rounded-lg hover:bg-red-500/10 whitespace-nowrap">Remove Admin</button>
+                <button onClick={() => handleDowngrade(user)} className="px-2 py-1 text-[11px] self-center border border-red-500/30 text-red-500 rounded-md hover:bg-red-500/10 whitespace-nowrap">Remove Admin</button>
               )}
             </div>
           </div>
