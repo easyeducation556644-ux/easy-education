@@ -15,6 +15,7 @@ import {
   Home,
   BookOpen,
   Newspaper,
+  LifeBuoy,
   Users,
   Download,
   CreditCard,
@@ -24,6 +25,7 @@ import { useAuth } from "../contexts/AuthContext"
 import { useTheme } from "../contexts/ThemeContext"
 import { collection, getDocs, query, where } from "firebase/firestore"
 import { db } from "../lib/firebase"
+import { useSiteFeatures } from "../lib/siteFeatures"
 
 // CRITICAL: Define deferredPrompt at module level to capture event early
 let deferredPrompt = null
@@ -37,7 +39,7 @@ export default function Header() {
   const { theme, toggleTheme, isDark } = useTheme()
   const navigate = useNavigate()
   const searchRef = useRef(null)
-  const [communityEnabled, setCommunityEnabled] = useState(true)
+  const { communityEnabled, announcementsEnabled, problemBoxEnabled } = useSiteFeatures()
   const [showInstallButton, setShowInstallButton] = useState(false)
   const [showInstallModal, setShowInstallModal] = useState(false)
   const [isIOS, setIsIOS] = useState(false)
@@ -69,26 +71,6 @@ export default function Header() {
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
     }
-  }, [])
-
-  useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        if (!db) {
-          console.warn(" Firebase not available, skipping settings fetch")
-          return
-        }
-        const settingsQuery = query(collection(db, "settings"), where("type", "==", "general"))
-        const snapshot = await getDocs(settingsQuery)
-        if (!snapshot.empty) {
-          const settings = snapshot.docs[0].data()
-          setCommunityEnabled(settings.communityEnabled !== false)
-        }
-      } catch (error) {
-        console.error(" Error fetching settings:", error)
-      }
-    }
-    fetchSettings()
   }, [])
 
   useEffect(() => {
@@ -291,8 +273,9 @@ export default function Header() {
     { name: "Home", path: "/", icon: Home },
     { name: "Courses", path: "/courses", icon: BookOpen },
     ...(currentUser ? [{ name: "Downloads", path: "/downloads", icon: Download }] : []),
-    { name: "Announcements", path: "/announcements", icon: Newspaper },
+    ...(announcementsEnabled ? [{ name: "Announcements", path: "/announcements", icon: Newspaper }] : []),
     ...(communityEnabled ? [{ name: "Community", path: "/community", icon: Users }] : []),
+    ...(problemBoxEnabled ? [{ name: "Problem Box", path: "/problem-box", icon: LifeBuoy }] : []),
   ]
 
   return (

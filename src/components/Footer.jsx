@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { Send, Youtube, MessageCircle, Mail, Phone, Facebook, Link2 } from "lucide-react"
 import { doc, getDoc } from "firebase/firestore"
 import { db } from "../lib/firebase"
+import { useSiteFeatures } from "../lib/siteFeatures"
 import {
   DEFAULT_FOOTER,
   FOOTER_DOC,
@@ -44,6 +45,7 @@ function FooterLink({ link }) {
 
 export default function Footer() {
   const [footer, setFooter] = useState(() => readCachedFooter() || DEFAULT_FOOTER)
+  const features = useSiteFeatures()
 
   useEffect(() => {
     let active = true
@@ -94,12 +96,21 @@ export default function Footer() {
               <Link to="/courses" className="text-muted-foreground hover:text-primary transition-colors text-sm">
                 Courses
               </Link>
-              <Link to="/community" className="text-muted-foreground hover:text-primary transition-colors text-sm">
-                Community
-              </Link>
-              <Link to="/announcements" className="text-muted-foreground hover:text-primary transition-colors text-sm">
-                Announcements
-              </Link>
+              {features.communityEnabled && (
+                <Link to="/community" className="text-muted-foreground hover:text-primary transition-colors text-sm">
+                  Community
+                </Link>
+              )}
+              {features.announcementsEnabled && (
+                <Link to="/announcements" className="text-muted-foreground hover:text-primary transition-colors text-sm">
+                  Announcements
+                </Link>
+              )}
+              {features.problemBoxEnabled && (
+                <Link to="/problem-box" className="text-muted-foreground hover:text-primary transition-colors text-sm">
+                  Problem Box
+                </Link>
+              )}
             </div>
           </div>
 

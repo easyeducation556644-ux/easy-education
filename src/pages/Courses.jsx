@@ -212,6 +212,7 @@ export default function Courses() {
           <p className="text-base md:text-lg text-muted-foreground">তোমার প্রয়োজনীয় কোর্সটি পেতে সার্চ করো।</p>
         </motion.div>
 
+        {!showSubCategories && (
         <div className="bg-card border border-border rounded-lg p-4 md:p-5 mb-6 shadow-sm">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -224,6 +225,7 @@ export default function Courses() {
             />
           </div>
         </div>
+        )}
 
         {showSubCategories && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-10">

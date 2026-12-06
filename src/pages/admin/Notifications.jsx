@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import { Bell, Check, CheckCheck, Trash2, ExternalLink, DollarSign, GraduationCap } from "lucide-react"
+import { Bell, Check, CheckCheck, Trash2, ExternalLink, DollarSign, GraduationCap, LifeBuoy } from "lucide-react"
 import { collection, getDocs, updateDoc, deleteDoc, doc, query, orderBy, limit } from "firebase/firestore"
 import { db } from "../../lib/firebase"
 import { toast } from "../../hooks/use-toast"
@@ -14,6 +14,7 @@ export default function Notifications() {
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState("all") // all, unread, read
+  const [group, setGroup] = useState("all") // all, access (sales / course access), problems (Problem Box)
 
   useEffect(() => {
     fetchNotifications()
@@ -125,7 +126,14 @@ export default function Notifications() {
     }
   }
 
+  const isProblem = (n) => n.type === "problem_report"
+  const inGroup = (n) => group === "all" || (group === "problems" ? isProblem(n) : !isProblem(n))
+  const groupUnread = (test) => notifications.filter((n) => !n.isRead && test(n)).length
+  const accessUnread = groupUnread((n) => !isProblem(n))
+  const problemUnread = groupUnread(isProblem)
+
   const filteredNotifications = notifications.filter((n) => {
+    if (!inGroup(n)) return false
     if (filter === "unread") return !n.isRead
     if (filter === "read") return n.isRead
     return true
@@ -154,6 +162,26 @@ export default function Notifications() {
           )}
         </div>
       </motion.div>
+
+      {/* Notification groups: course sales / access, and Problem Box. The unread total above covers both. */}
+      <div className="flex flex-wrap gap-2 mb-4">
+        {[
+          { id: "all", label: "All", count: unreadCount },
+          { id: "access", label: "Course sales & access", count: accessUnread },
+          { id: "problems", label: "Problem Box", count: problemUnread },
+        ].map((item) => (
+          <button
+            key={item.id}
+            onClick={() => setGroup(item.id)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-colors ${
+              group === item.id ? "border-primary bg-primary/10 text-primary" : "border-border bg-card hover:bg-muted"
+            }`}
+          >
+            {item.label}
+            {item.count > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{item.count}</span>}
+          </button>
+        ))}
+      </div>
 
       {/* Filter Tabs */}
       <div className="flex gap-2 mb-6">
@@ -233,7 +261,9 @@ export default function Notifications() {
                         : "bg-primary/10 text-primary"
                     }`}
                   >
-                    {notification.isFree ? (
+                    {isProblem(notification) ? (
+                      <LifeBuoy className="w-5 h-5" />
+                    ) : notification.isFree ? (
                       <GraduationCap className="w-5 h-5" />
                     ) : (
                       <DollarSign className="w-5 h-5" />
@@ -248,9 +278,24 @@ export default function Notifications() {
                       )}
                     </div>
                     
-                    <p className="text-sm text-muted-foreground mb-3">
-                      {notification.message}
-                    </p>
+                    {isProblem(notification) ? (
+                      <div className="mb-3 space-y-2">
+                        <p className="text-sm whitespace-pre-wrap break-words">{notification.details || notification.message}</p>
+                        {Array.isArray(notification.images) && notification.images.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {notification.images.map((url) => (
+                              <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block h-20 w-20 overflow-hidden rounded-lg border border-border">
+                                <img src={url} alt="Problem screenshot" className="h-full w-full object-cover" loading="lazy" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground mb-3">
+                        {notification.message}
+                      </p>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground mb-3">
                       <span>👤 {notification.userName}</span>

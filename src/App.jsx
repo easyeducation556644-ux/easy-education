@@ -67,6 +67,7 @@ const ExamAttempts = lazy(() => import("./pages/ExamAttempts"))
 const Analytics = lazy(() => import("./pages/Analytics"))
 const Dashboard = lazy(() => import("./pages/Dashboard"))
 const Community = lazy(() => import("./pages/Community"))
+const ProblemBox = lazy(() => import("./pages/ProblemBox"))
 const Downloads = lazy(() => import("./pages/Downloads"))
 
 const JSON_EXAMPLE = {
@@ -724,6 +725,7 @@ function App() {
                   <Route path="/announcements" element={<Announcements />} />
                   <Route path="/announcements/:id" element={<AnnouncementDetail />} />
                   <Route path="/community" element={<Community />} />
+                  <Route path="/problem-box" element={<ProtectedRoute><ProblemBox /></ProtectedRoute>} />
                   <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
                   <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                   <Route path="/downloads" element={nativeApp ? <ProtectedRoute><Downloads /></ProtectedRoute> : <Navigate to="/courses" replace />} />

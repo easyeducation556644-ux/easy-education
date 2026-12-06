@@ -22,6 +22,8 @@ export default function WebsiteSettings() {
 
   const [settings, setSettings] = useState({
     communityEnabled: true,
+    announcementsEnabled: true,
+    problemBoxEnabled: true,
     paymentInstructions: "Please pay to 018XXXXXXXX via bKash",
     siteName: "Easy Education",
     siteDescription: "Learn from the best educators",
@@ -93,6 +95,8 @@ export default function WebsiteSettings() {
             settingsData.siteName = data.siteName || "Easy Education"
             settingsData.siteDescription = data.siteDescription || "Learn from the best educators"
             settingsData.communityEnabled = data.communityEnabled !== false
+            settingsData.announcementsEnabled = data.announcementsEnabled !== false
+            settingsData.problemBoxEnabled = data.problemBoxEnabled !== false
           } else if (data.type === "payment") {
             settingsData.paymentInstructions = data.instructions || "Please pay to 018XXXXXXXX via bKash"
           } else if (data.type === "pwa") {
@@ -168,6 +172,8 @@ export default function WebsiteSettings() {
         siteName: settings.siteName,
         siteDescription: settings.siteDescription,
         communityEnabled: settings.communityEnabled,
+        announcementsEnabled: settings.announcementsEnabled,
+        problemBoxEnabled: settings.problemBoxEnabled,
         updatedAt: serverTimestamp(),
       }
 
@@ -301,13 +307,43 @@ export default function WebsiteSettings() {
             <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
               <div>
                 <h3 className="font-medium">Community Page</h3>
-                <p className="text-sm text-muted-foreground">Enable or disable the community page for users</p>
+                <p className="text-sm text-muted-foreground">Show or hide the Community link in the menu for students</p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
                   checked={settings.communityEnabled}
                   onChange={(e) => setSettings({ ...settings, communityEnabled: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              </label>
+            </div>
+            <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+              <div>
+                <h3 className="font-medium">Announcements</h3>
+                <p className="text-sm text-muted-foreground">Show or hide Announcements in the menu for students</p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.announcementsEnabled}
+                  onChange={(e) => setSettings({ ...settings, announcementsEnabled: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              </label>
+            </div>
+            <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+              <div>
+                <h3 className="font-medium">Problem Box</h3>
+                <p className="text-sm text-muted-foreground">Show or hide the Problem Box (students report problems) in the menu</p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settings.problemBoxEnabled}
+                  onChange={(e) => setSettings({ ...settings, problemBoxEnabled: e.target.checked })}
                   className="sr-only peer"
                 />
                 <div className="w-11 h-6 bg-muted peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
