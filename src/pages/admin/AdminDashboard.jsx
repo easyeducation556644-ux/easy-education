@@ -29,6 +29,8 @@ import {
   Monitor,
   PlayCircle,
   PanelBottom,
+  ChevronDown,
+  LayoutGrid,
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { collection, query, where, onSnapshot } from "firebase/firestore"
@@ -193,6 +195,53 @@ export default function AdminDashboard() {
       .filter((item) => item.path === "/admin" ? location.pathname === "/admin" : location.pathname.startsWith(item.path))
       .sort((a, b) => b.path.length - a.path.length)[0]?.name || "Admin Panel"
 
+  // Sidebar layout: main items in a fixed order; everything else lives in the "More Tools" group.
+  // CQ Submissions, Teachers and Rankings are hidden from the menu (their pages still exist).
+  const K = ADMIN_PERMISSION_KEYS
+  const MAIN_ORDER = [
+    K.OVERVIEW, K.ADMINISTRATION, K.NOTIFICATIONS, K.USERS, K.CATEGORIES, K.COURSES,
+    "__folder-presets", K.CLASSES, K.CLASS_COMMENTS, K.EXAMS, K.COUPONS, K.PAYMENTS, K.TELEGRAM,
+    K.SETTINGS, "__tutorial-videos", "__footer", "__restore-content",
+  ]
+  const MORE_ORDER = [K.READ_USAGE, K.SECURITY_EVENTS, K.ANNOUNCEMENTS, "__class-groups", "__udvash", "__jahaji", "__trials", K.EXAM_RESULTS]
+  const NAME_OVERRIDES = { [K.USERS]: "All Users", [K.COURSES]: "All Courses", [K.TELEGRAM]: "Telegram Submissions" }
+  const pick = (order) =>
+    order
+      .map((id) => visibleNavItems.find((item) => item.id === id))
+      .filter(Boolean)
+      .map((item) => (NAME_OVERRIDES[item.id] ? { ...item, name: NAME_OVERRIDES[item.id] } : item))
+  const mainNavItems = pick(MAIN_ORDER)
+  const moreNavItems = pick(MORE_ORDER)
+  const moreActive = moreNavItems.some((item) => location.pathname.startsWith(item.path))
+  const [moreOpen, setMoreOpen] = useState(false)
+  const showMore = moreOpen || moreActive
+
+  const renderNav = (mobile = false) => (
+    <>
+      {mainNavItems.map((item) => renderNavItem(item, mobile))}
+      {moreNavItems.length > 0 && (
+        <div className={mobile ? "pt-2" : "pt-1"}>
+          <button
+            type="button"
+            onClick={() => setMoreOpen((value) => !value)}
+            className={mobile
+              ? "w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-muted font-medium"
+              : "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-muted text-xs font-medium"}
+          >
+            <LayoutGrid className={mobile ? "w-5 h-5" : "w-4 h-4"} />
+            <span>More Tools</span>
+            <ChevronDown className={`ml-auto w-4 h-4 transition-transform ${showMore ? "rotate-180" : ""}`} />
+          </button>
+          {showMore && (
+            <div className={`${mobile ? "ml-4 space-y-2 mt-2" : "ml-3 space-y-0.5 mt-0.5"} border-l border-border pl-2`}>
+              {moreNavItems.map((item) => renderNavItem(item, mobile))}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+
   const renderNavItem = (item, mobile = false) => {
     const isActive = item.path === "/admin"
       ? location.pathname === "/admin"
@@ -236,7 +285,7 @@ export default function AdminDashboard() {
       <div className="flex flex-1 overflow-hidden">
         <div className="hidden lg:flex flex-col w-56 bg-card border-r border-border overflow-y-auto">
           <div className="p-3">
-            <nav className="space-y-0.5">{visibleNavItems.map((item) => renderNavItem(item))}</nav>
+            <nav className="space-y-0.5">{renderNav()}</nav>
           </div>
         </div>
 
@@ -291,7 +340,7 @@ export default function AdminDashboard() {
               <div className="flex justify-center pt-2 pb-4"><div className="w-12 h-1 bg-muted rounded-full" /></div>
               <div className="px-4 pb-6">
                 <h2 className="text-lg font-bold mb-4">Admin Menu</h2>
-                <nav className="space-y-2">{visibleNavItems.map((item) => renderNavItem(item, true))}</nav>
+                <nav className="space-y-2">{renderNav(true)}</nav>
               </div>
             </motion.div>
           </>
