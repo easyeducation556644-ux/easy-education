@@ -1,8 +1,4 @@
-import JahajiPlans from './pages/jahaji/JahajiPlans'
-import JahajiCheckout from './pages/jahaji/JahajiCheckout'
-import JahajiDashboard from './pages/jahaji/JahajiDashboard'
-import JahajiConnect from './pages/jahaji/JahajiConnect'
-import { useEffect, useMemo, useState } from "react"
+import { Suspense, lazy, useEffect, useMemo, useState } from "react"
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom"
 import {
   arrayRemove,
@@ -47,26 +43,31 @@ import CourseFolders from "./pages/CourseFolders"
 import CourseWatch from "./pages/CourseWatch"
 import Announcements from "./pages/Announcments"
 import AnnouncementDetail from "./pages/AnnouncementDetail"
-import Community from "./pages/Community"
 import Profile from "./pages/Profile"
-import Dashboard from "./pages/Dashboard"
-import AdminDashboard from "./pages/admin/AdminDashboard"
-import Checkout from "./pages/Checkout"
-import CheckoutComplete from "./pages/CheckoutComplete"
 import PaymentSuccess from "./pages/PaymentSuccess"
 import PaymentCancel from "./pages/PaymentCancel"
 import PaymentHistory from "./pages/PaymentHistory"
 import MyCourses from "./pages/MyCourses"
-import Downloads from "./pages/Downloads"
-import ExamView from "./pages/ExamView"
-import ExamList from "./pages/ExamList"
-import ExamLeaderboard from "./pages/ExamLeaderboard"
-import ExamResult from "./pages/ExamResult"
-import ExamSolutions from "./pages/ExamSolutions"
-import ExamAttempts from "./pages/ExamAttempts"
-import Analytics from "./pages/Analytics"
 import NotFound from "./pages/NotFound"
 import ScrollManager from "./components/ScrollManager"
+
+const JahajiPlans = lazy(() => import("./pages/jahaji/JahajiPlans"))
+const JahajiCheckout = lazy(() => import("./pages/jahaji/JahajiCheckout"))
+const JahajiDashboard = lazy(() => import("./pages/jahaji/JahajiDashboard"))
+const JahajiConnect = lazy(() => import("./pages/jahaji/JahajiConnect"))
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"))
+const Checkout = lazy(() => import("./pages/Checkout"))
+const CheckoutComplete = lazy(() => import("./pages/CheckoutComplete"))
+const ExamView = lazy(() => import("./pages/ExamView"))
+const ExamList = lazy(() => import("./pages/ExamList"))
+const ExamLeaderboard = lazy(() => import("./pages/ExamLeaderboard"))
+const ExamResult = lazy(() => import("./pages/ExamResult"))
+const ExamSolutions = lazy(() => import("./pages/ExamSolutions"))
+const ExamAttempts = lazy(() => import("./pages/ExamAttempts"))
+const Analytics = lazy(() => import("./pages/Analytics"))
+const Dashboard = lazy(() => import("./pages/Dashboard"))
+const Community = lazy(() => import("./pages/Community"))
+const Downloads = lazy(() => import("./pages/Downloads"))
 
 const JSON_EXAMPLE = {
   operations: [
@@ -693,6 +694,7 @@ function App() {
             <div className="flex min-h-screen flex-col bg-background text-foreground">
               {nativeApp ? <NativeAppTopBar /> : <Header />}
               <main className={`flex-1 ${nativeApp ? "pb-20" : ""}`}>
+                <Suspense fallback={<div className="min-h-[50vh] flex items-center justify-center"><div className="animate-spin rounded-full h-10 w-10 border-4 border-primary border-t-transparent" /></div>}>
                 <Routes key={accessVersion}>
                   <Route path="/" element={<Home />} />
                   <Route path="/jahaji-plans" element={<JahajiPlans />} />
@@ -737,6 +739,7 @@ function App() {
                   <Route path="/admin/*" element={<ProtectedRoute adminOnly><AdminDashboard /></ProtectedRoute>} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
+                </Suspense>
               </main>
 
               <CartDrawer />

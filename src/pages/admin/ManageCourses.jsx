@@ -77,6 +77,7 @@ export default function ManageCourses() {
   const [categories, setCategories] = useState([])
   const [teachers, setTeachers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [visibleCourses, setVisibleCourses] = useState(30)
   const [searchQuery, setSearchQuery] = useState("")
   const [confirmDialog, setConfirmDialog] = useState({ isOpen: false, title: "", message: "", onConfirm: () => {} })
   const [modalState, setModalState] = useState({
@@ -505,7 +506,8 @@ export default function ManageCourses() {
     })
   }
 
-  const filteredCourses = courses.filter(
+  const COURSE_PAGE_SIZE = 30
+  const allMatchingCourses = courses.filter(
     (course) =>
       course.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       course.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -515,6 +517,9 @@ export default function ManageCourses() {
       ) ||
       course.searchKeywords?.toLowerCase().includes(searchQuery.toLowerCase())
   )
+
+  // Latest 30 by default; "Load more" adds 30. Search always looks through every course.
+  const filteredCourses = allMatchingCourses.slice(0, visibleCourses)
 
   return (
     <div className="space-y-4">
@@ -538,7 +543,7 @@ export default function ManageCourses() {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setVisibleCourses(COURSE_PAGE_SIZE) }}
             placeholder="Search courses..."
             className="w-full pl-10 pr-4 py-2 bg-input border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
           />
@@ -550,18 +555,16 @@ export default function ManageCourses() {
           <div className="animate-spin rounded-full h-10 w-10 border-4 border-primary border-t-transparent"></div>
         </div>
       ) : filteredCourses.length > 0 ? (
+        <>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          {filteredCourses.map((course, index) => (
-            <motion.div
+          {filteredCourses.map((course) => (
+            <div
               key={course.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
               className="bg-card border border-border rounded-lg overflow-hidden hover:shadow-lg transition-shadow"
             >
               <div className="aspect-video bg-gradient-to-br from-primary/10 to-accent/10 relative overflow-hidden">
                 {course.thumbnailURL ? (
-                  <img src={course.thumbnailURL} alt={course.title} className="w-full h-full object-cover" />
+                  <img src={course.thumbnailURL} alt={course.title} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
                     <BookOpen className="w-12 h-12 text-primary/30" />
@@ -598,9 +601,22 @@ export default function ManageCourses() {
                   </button>
                 </div>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
+        {allMatchingCourses.length > visibleCourses && (
+          <div className="flex flex-col items-center gap-1 pt-2">
+            <button
+              type="button"
+              onClick={() => setVisibleCourses((count) => count + COURSE_PAGE_SIZE)}
+              className="px-4 py-2 rounded-lg border border-border bg-card text-sm font-medium hover:bg-muted"
+            >
+              Load more
+            </button>
+            <span className="text-xs text-muted-foreground">Showing {visibleCourses} of {allMatchingCourses.length}</span>
+          </div>
+        )}
+        </>
       ) : (
         <div className="text-center py-12 bg-card border border-border rounded-lg">
           <BookOpen className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />

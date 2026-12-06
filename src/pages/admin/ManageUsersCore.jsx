@@ -14,7 +14,6 @@ import {
   Clock,
   AlertTriangle,
   Wrench,
-  ShieldCheck,
   Camera,
 } from "lucide-react"
 import {
@@ -45,7 +44,6 @@ import {
   getRoleLabel,
   getUsersCourseIds,
   hasUserAdminAction,
-  isFullAdmin,
 } from "../../lib/adminPermissions"
 
 const USERS_PAGE_SIZE = 10
@@ -85,7 +83,6 @@ export default function ManageUsers() {
   const canManageCourses = can(USER_ADMIN_ACTION_KEYS.MANAGE_COURSE_ACCESS)
   const canCapture = can(USER_ADMIN_ACTION_KEYS.SCREEN_CAPTURE)
   const canDelete = can(USER_ADMIN_ACTION_KEYS.DELETE)
-  const canPromote = can(USER_ADMIN_ACTION_KEYS.PROMOTE_ADMIN)
   const canFixAccounts = can(USER_ADMIN_ACTION_KEYS.FIX_ACCOUNTS)
   const canScanOrphans = can(USER_ADMIN_ACTION_KEYS.SCAN_ORPHANS)
 
@@ -298,20 +295,6 @@ export default function ManageUsers() {
         }
       },
     })
-  }
-
-  const handlePromoteAdmin = async (user) => {
-    if (!canPromote || isFullAdmin(user)) return
-    if (!window.confirm(`Make ${user.name || user.email} a Full Admin? This grants every admin-panel permission.`)) return
-    if (!window.confirm("Final confirmation: this user will be able to change roles, permissions and all website data. Continue?")) return
-
-    try {
-      await updateDoc(doc(db, "users", user.id), { role: "admin", adminAccess: deleteField() })
-      toast({ title: "Full Admin Granted", description: `${user.name || user.email} is now a Full Admin.` })
-      fetchUsers()
-    } catch (error) {
-      toast({ variant: "error", title: "Promotion Failed", description: error.message || "Failed to grant Full Admin." })
-    }
   }
 
   const handleGrantAccess = async () => {
@@ -639,7 +622,6 @@ export default function ManageUsers() {
                   if (canGrant) actions.push({ id: "grant", label: "Grant course", icon: UserPlus, className: "text-green-500 border-green-500/20", onClick: () => { setSelectedUser(user); setSelectedCoursesForGrant([]); setCourseSearchQuery(""); setShowGrantAccessModal(true) } })
                   if (canManageCourses && scopedEnrollments.length > 0) actions.push({ id: "courses", label: "Manage courses", icon: BookOpen, className: "text-blue-500 border-blue-500/20", badge: scopedEnrollments.length, onClick: () => { setSelectedUser(user); setShowRemoveModal(true) } })
                   if (canCapture) actions.push({ id: "capture", label: user.allowScreenCapture === true ? "Restrict capture" : "Allow capture", icon: Camera, className: user.allowScreenCapture === true ? "text-orange-500 border-orange-500/20" : "text-cyan-500 border-cyan-500/20", onClick: () => handleScreenCaptureAccess(user) })
-                  if (canPromote && !isFullAdmin(user)) actions.push({ id: "promote", label: "Make Full Admin", icon: ShieldCheck, className: "text-purple-500 border-purple-500/20", onClick: () => handlePromoteAdmin(user) })
                   if (canDelete) actions.push({ id: "delete", label: "Delete user", icon: Trash2, className: "text-red-500 border-red-500/20", onClick: () => handleDeleteUser(user.id) })
                   const expanded = actions.length <= 2
 
@@ -697,12 +679,13 @@ export default function ManageUsers() {
                   <input value={courseSearchQuery} onChange={(event) => setCourseSearchQuery(event.target.value)} placeholder="Search allowed courses..." className="w-full pl-9 pr-3 py-2 bg-background border border-border rounded-lg" />
                 </div>
                 <div className="max-h-80 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
-                  {available.map((course) => (
+                  {available.slice(0, 60).map((course) => (
                     <button key={course.id} type="button" onClick={() => toggleCourseSelection(course.id)} className={`text-left p-3 border rounded-lg flex items-center justify-between gap-3 ${selectedCoursesForGrant.includes(course.id) ? "border-primary bg-primary/5" : "border-border"}`}>
                       <span className="text-sm font-medium">{course.title}</span>
                       <span className={`w-5 h-5 border rounded flex items-center justify-center ${selectedCoursesForGrant.includes(course.id) ? "bg-primary border-primary" : "border-muted-foreground/30"}`}>{selectedCoursesForGrant.includes(course.id) && <Check className="w-4 h-4 text-white" />}</span>
                     </button>
                   ))}
+                  {available.length > 60 && <p className="col-span-full text-center text-xs text-muted-foreground py-2">Showing 60 of {available.length}. Search to find others.</p>}
                   {available.length === 0 && <p className="col-span-full text-center text-muted-foreground py-8">No allowed course available to grant.</p>}
                 </div>
                 <div className="flex gap-3">

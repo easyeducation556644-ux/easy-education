@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { readCachedAccess, writeCachedAccess } from "../lib/accessCache"
 import { useParams, useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
 import { Play, ArrowLeft, Lock, Archive, FileText, Folder, ChevronRight, Home, FileQuestion } from "lucide-react"
@@ -39,7 +40,7 @@ export default function CourseFolders() {
   const [classes, setClasses] = useState([])
   const [loading, setLoading] = useState(true)
   const [courseNotFound, setCourseNotFound] = useState(false)
-  const [hasAccess, setHasAccess] = useState(false)
+  const [hasAccess, setHasAccess] = useState(() => readCachedAccess(currentUser?.uid, courseId))
   const [imageErrors, setImageErrors] = useState({})
 
   useEffect(() => {
@@ -70,6 +71,11 @@ export default function CourseFolders() {
     try {
       let courseData = null
       let resolvedCourseId = courseId
+
+      // Start the enrollment lookup at the same time as the course lookup.
+      const enrollmentPromise = currentUser && isFirebaseId(courseId) && !isAdmin
+        ? getDoc(doc(db, "userCourses", `${currentUser.uid}_${courseId}`)).catch(() => null)
+        : null
 
       if (isFirebaseId(courseId)) {
         const courseDoc = await getDoc(doc(db, "courses", courseId))
@@ -102,16 +108,21 @@ export default function CourseFolders() {
       if (isAdmin) {
         setHasAccess(true)
       } else if (currentUser) {
-        const userCourseDoc = await getDoc(doc(db, "userCourses", `${currentUser.uid}_${resolvedCourseId}`))
-        if (userCourseDoc.exists()) {
+        const userCourseDoc = enrollmentPromise && resolvedCourseId === courseId
+          ? await enrollmentPromise
+          : await getDoc(doc(db, "userCourses", `${currentUser.uid}_${resolvedCourseId}`))
+        if (userCourseDoc?.exists()) {
           setHasAccess(true)
+          writeCachedAccess(currentUser.uid, courseId, true)
         } else {
           const paymentsSnapshot = await getDocs(query(
             collection(db, "payments"),
             where("userId", "==", currentUser.uid),
             where("status", "==", "approved"),
           ))
-          setHasAccess(paymentsSnapshot.docs.some((item) => item.data().courses?.some((entry) => entry.id === resolvedCourseId)))
+          const paid = paymentsSnapshot.docs.some((item) => item.data().courses?.some((entry) => entry.id === resolvedCourseId))
+          setHasAccess(paid)
+          writeCachedAccess(currentUser.uid, courseId, paid)
         }
       } else {
         setHasAccess(false)
