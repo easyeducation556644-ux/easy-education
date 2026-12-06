@@ -1,3 +1,6 @@
+// Stored in a course-id list to mean "every course, including ones added later".
+export const ALL_COURSES = "*"
+
 export const ADMIN_PERMISSION_KEYS = {
   OVERVIEW: "overview",
   READ_USAGE: "readUsage",
@@ -145,20 +148,11 @@ export const ADMIN_PAGE_CATALOG = [
     description: "View exam results for selected courses.",
     courseScoped: true,
   },
-  {
-    id: ADMIN_PERMISSION_KEYS.EXAM_SUBMISSIONS,
-    label: "CQ Submissions",
-    path: "/admin/exam-submissions",
-    description: "Review CQ submissions for selected courses.",
-    courseScoped: true,
-  },
-  { id: ADMIN_PERMISSION_KEYS.TEACHERS, label: "Teachers", path: "/admin/teachers", description: "Manage teachers." },
   { id: ADMIN_PERMISSION_KEYS.ANNOUNCEMENTS, label: "Announcements", path: "/admin/announcements", description: "Manage announcements." },
   { id: ADMIN_PERMISSION_KEYS.COUPONS, label: "Coupons", path: "/admin/coupons", description: "Manage coupons." },
   { id: ADMIN_PERMISSION_KEYS.PAYMENTS, label: "Payments", path: "/admin/payments", description: "Review payments." },
   { id: ADMIN_PERMISSION_KEYS.TELEGRAM, label: "Telegram Subs", path: "/admin/telegram", description: "Review Telegram submissions." },
   { id: ADMIN_PERMISSION_KEYS.SETTINGS, label: "Settings", path: "/admin/settings", description: "Website settings.", dangerous: true },
-  { id: ADMIN_PERMISSION_KEYS.RANKINGS, label: "Rankings", path: "/admin/rankings", description: "Manage rankings." },
 ]
 
 export const STAFF_ROLES = ["class_pdf_admin", "exam_create_admin", "class_exam_admin"]
@@ -259,7 +253,7 @@ export const getPageCourseIds = (userProfile, permission) => {
   const access = userProfile?.adminAccess || {}
   const resolved = permissionForLegacyAlias(permission)
   const scoped = access.courseIdsByPage?.[resolved]
-  if (Array.isArray(scoped)) return scoped
+  if (Array.isArray(scoped)) return scoped.includes(ALL_COURSES) ? null : scoped
 
   // Backward compatibility for the old two-role model.
   if (
@@ -285,6 +279,7 @@ export const getUsersCourseIds = (userProfile) => {
   if (isFullAdmin(userProfile)) return null
   if (!hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.USERS)) return []
   const ids = userProfile?.adminAccess?.courseIdsByPage?.[ADMIN_PERMISSION_KEYS.USERS]
+  if (Array.isArray(ids) && ids.includes(ALL_COURSES)) return null
   return Array.isArray(ids) ? ids : []
 }
 

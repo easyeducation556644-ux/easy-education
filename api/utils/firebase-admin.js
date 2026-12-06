@@ -171,6 +171,8 @@ export function profilePageCourseIds(userProfile, page) {
   if (isFullAdminProfile(userProfile)) return null
   if (!profileHasAdminPage(userProfile, page)) return []
   const values = userProfile?.adminAccess?.courseIdsByPage?.[page]
+  // "*" means every course, including courses created later.
+  if (Array.isArray(values) && values.includes('*')) return null
   return Array.isArray(values) ? [...new Set(values.filter(Boolean))] : []
 }
 

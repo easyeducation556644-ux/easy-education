@@ -23,6 +23,7 @@ import { toast } from "../../hooks/use-toast"
 import {
   ADMIN_PAGE_CATALOG,
   ADMIN_PERMISSION_KEYS,
+  ALL_COURSES,
   USER_ADMIN_ACTIONS,
   USER_ADMIN_ACTION_KEYS,
   STAFF_ROLES,
@@ -163,13 +164,18 @@ export default function ManageAdministration() {
     const full = isFullAdmin(user)
     const normal = !user.role || user.role === "user"
     const role = full ? "admin" : normal ? "user" : "moderator"
-    const pages = [...getEffectiveAdminPages(user)].filter((id) => id !== ADMIN_PERMISSION_KEYS.ADMINISTRATION)
+    const catalogIds = new Set(ADMIN_PAGE_CATALOG.map((item) => item.id))
+    const pages = [...getEffectiveAdminPages(user)].filter((id) => id !== ADMIN_PERMISSION_KEYS.ADMINISTRATION && catalogIds.has(id))
     const scopes = {}
 
     ADMIN_PAGE_CATALOG.forEach((pageDefinition) => {
-      if (pageDefinition.courseScoped) scopes[pageDefinition.id] = getPageCourseIds(user, pageDefinition.id) || []
+      if (pageDefinition.courseScoped) {
+        const ids = getPageCourseIds(user, pageDefinition.id)
+        scopes[pageDefinition.id] = ids === null ? [ALL_COURSES] : ids
+      }
     })
-    scopes[ADMIN_PERMISSION_KEYS.USERS] = getUsersCourseIds(user) || []
+    const userScope = getUsersCourseIds(user)
+    scopes[ADMIN_PERMISSION_KEYS.USERS] = userScope === null ? [ALL_COURSES] : userScope
 
     setSelectedUser(user)
     setSelectedRole(role)
@@ -193,7 +199,9 @@ export default function ManageAdministration() {
 
   const toggleCourse = (pageId, courseId) => {
     setCourseIdsByPage((current) => {
-      const ids = current[pageId] || []
+      const stored = current[pageId] || []
+      // Un-ticking one course while "All courses" is on expands it to the explicit list minus that course.
+      const ids = stored.includes(ALL_COURSES) ? [...allCourseIds] : stored
       return {
         ...current,
         [pageId]: ids.includes(courseId) ? ids.filter((id) => id !== courseId) : [...ids, courseId],
@@ -204,10 +212,10 @@ export default function ManageAdministration() {
   const toggleAllCourses = (pageId) => {
     setCourseIdsByPage((current) => {
       const selectedIds = current[pageId] || []
-      const allSelected = allCourseIds.length > 0 && allCourseIds.every((courseId) => selectedIds.includes(courseId))
+      const allSelected = selectedIds.includes(ALL_COURSES)
       return {
         ...current,
-        [pageId]: allSelected ? [] : [...allCourseIds],
+        [pageId]: allSelected ? [] : [ALL_COURSES],
       }
     })
   }
@@ -383,7 +391,7 @@ export default function ManageAdministration() {
                 {!user.role || user.role === "user" ? "Assign Role" : "Change Role"}
               </button>
               {user.role && user.role !== "user" && (
-                <button onClick={() => handleDowngrade(user)} className="px-3 py-2 text-sm border border-red-500/30 text-red-500 rounded-lg hover:bg-red-500/10">Downgrade to User</button>
+                <button onClick={() => handleDowngrade(user)} className="px-2.5 py-1.5 text-xs border border-red-500/30 text-red-500 rounded-lg hover:bg-red-500/10 whitespace-nowrap">Remove Admin</button>
               )}
             </div>
           </div>
@@ -506,14 +514,14 @@ export default function ManageAdministration() {
 }
 
 function CourseSelector({ courses, allCourseIds, selectedIds, onToggle, onToggleAll }) {
-  const allSelected = allCourseIds.length > 0 && allCourseIds.every((courseId) => selectedIds.includes(courseId))
+  const allSelected = selectedIds.includes(ALL_COURSES)
 
   return (
     <div className="mt-3 rounded-lg bg-muted/25 p-2">
       <label className={`mb-2 flex items-center gap-2 rounded-lg border p-2 cursor-pointer ${allSelected ? "border-primary/50 bg-primary/10" : "border-border bg-card hover:bg-muted/50"}`}>
-        <input type="checkbox" checked={allSelected} onChange={onToggleAll} disabled={allCourseIds.length === 0} className="w-4 h-4" />
+        <input type="checkbox" checked={allSelected} onChange={onToggleAll} className="w-4 h-4" />
         <span className="text-sm font-semibold">All courses</span>
-        <span className="ml-auto text-xs text-muted-foreground">{allCourseIds.length} total</span>
+        <span className="ml-auto text-xs text-muted-foreground">{allSelected ? "Includes courses added later" : `${allCourseIds.length} total`}</span>
       </label>
 
       <div className="max-h-52 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -521,7 +529,7 @@ function CourseSelector({ courses, allCourseIds, selectedIds, onToggle, onToggle
           <p className="col-span-full text-sm text-muted-foreground p-2">No matching course.</p>
         ) : courses.map((course) => (
           <label key={course.id} className="flex items-center gap-2 p-2 border border-border rounded-lg cursor-pointer hover:bg-muted/50 bg-card">
-            <input type="checkbox" checked={selectedIds.includes(course.id)} onChange={() => onToggle(course.id)} className="w-4 h-4" />
+            <input type="checkbox" checked={allSelected || selectedIds.includes(course.id)} onChange={() => onToggle(course.id)} className="w-4 h-4" />
             <span className="text-sm truncate">{course.title}</span>
           </label>
         ))}

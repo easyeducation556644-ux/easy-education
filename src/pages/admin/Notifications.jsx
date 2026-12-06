@@ -8,12 +8,15 @@ import { db } from "../../lib/firebase"
 import { toast } from "../../hooks/use-toast"
 import { useNavigate } from "react-router-dom"
 import { format } from "date-fns"
+import ImageLightbox from "../../components/ImageLightbox"
 
 export default function Notifications() {
   const navigate = useNavigate()
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState("all") // all, unread, read
+  const [openProblem, setOpenProblem] = useState(null)
+  const [lightboxIndex, setLightboxIndex] = useState(null)
   const [group, setGroup] = useState("all") // all, access (sales / course access), problems (Problem Box)
 
   useEffect(() => {
@@ -279,18 +282,16 @@ export default function Notifications() {
                     </div>
                     
                     {isProblem(notification) ? (
-                      <div className="mb-3 space-y-2">
-                        <p className="text-sm whitespace-pre-wrap break-words">{notification.details || notification.message}</p>
-                        {Array.isArray(notification.images) && notification.images.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {notification.images.map((url) => (
-                              <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block h-20 w-20 overflow-hidden rounded-lg border border-border">
-                                <img src={url} alt="Problem screenshot" className="h-full w-full object-cover" loading="lazy" />
-                              </a>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => { setOpenProblem(notification); if (!notification.isRead) markAsRead(notification.id) }}
+                        className="mb-3 block w-full rounded-lg text-left hover:bg-muted/40"
+                      >
+                        <p className="text-sm line-clamp-2 break-words">{notification.details || notification.message}</p>
+                        <p className="mt-1 text-xs text-primary">
+                          {Array.isArray(notification.images) && notification.images.length > 0 ? `${notification.images.length}টা ছবি · ` : ""}পুরোটা দেখতে ক্লিক করো
+                        </p>
+                      </button>
                     ) : (
                       <p className="text-sm text-muted-foreground mb-3">
                         {notification.message}
@@ -363,6 +364,35 @@ export default function Notifications() {
               </div>
             </motion.div>
           ))}
+        </div>
+      )}
+
+      {openProblem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setOpenProblem(null)}>
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card p-5" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold">{openProblem.courseName || openProblem.title}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  👤 {openProblem.userName} • 📧 {openProblem.userEmail}
+                  {openProblem.createdAt?.toDate && ` • ${format(openProblem.createdAt.toDate(), "MMM d, yyyy 'at' h:mm a")}`}
+                </p>
+                {openProblem.reporterId && <p className="mt-0.5 text-[11px] text-muted-foreground">ID: {openProblem.reporterId}</p>}
+              </div>
+              <button type="button" onClick={() => setOpenProblem(null)} className="rounded-lg p-2 hover:bg-muted" aria-label="Close">✕</button>
+            </div>
+            <p className="whitespace-pre-wrap break-words text-sm">{openProblem.details || openProblem.message}</p>
+            {Array.isArray(openProblem.images) && openProblem.images.length > 0 && (
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {openProblem.images.map((url, index) => (
+                  <button key={url} type="button" onClick={() => setLightboxIndex(index)} className="aspect-video overflow-hidden rounded-lg border border-border">
+                    <img src={url} alt={`Problem screenshot ${index + 1}`} className="h-full w-full object-cover" loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <ImageLightbox images={openProblem.images || []} index={lightboxIndex} onIndexChange={setLightboxIndex} onClose={() => setLightboxIndex(null)} />
         </div>
       )}
     </div>

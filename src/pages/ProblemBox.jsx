@@ -1,11 +1,12 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { LifeBuoy, ImagePlus, Loader2, Send, X, CheckCircle2 } from "lucide-react"
 import { useAuth } from "../contexts/AuthContext"
 import { auth } from "../lib/firebase"
 import { uploadImageToImgBB } from "../lib/imgbb"
 import { toast } from "../hooks/use-toast"
+import ImageLightbox from "../components/ImageLightbox"
 
 const MAX_IMAGES = 6
 
@@ -18,6 +19,23 @@ export default function ProblemBox() {
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
   const fileRef = useRef(null)
+  const [reports, setReports] = useState([])
+  const [lightbox, setLightbox] = useState({ images: [], index: null })
+
+  const loadReports = useCallback(async () => {
+    try {
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) return
+      const response = await fetch("/api/version?resource=problem-box", { headers: { Authorization: `Bearer ${token}` } })
+      if (!response.ok) return
+      const payload = await response.json()
+      setReports(Array.isArray(payload.reports) ? payload.reports : [])
+    } catch {
+      // The history is optional; the form still works without it.
+    }
+  }, [])
+
+  useEffect(() => { loadReports() }, [loadReports])
 
   const name = userProfile?.name || currentUser?.displayName || ""
   const email = userProfile?.email || currentUser?.email || ""
@@ -58,6 +76,7 @@ export default function ProblemBox() {
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(payload.error || "পাঠানো যায়নি")
       setSent(true)
+      loadReports()
       setCourseName("")
       setDetails("")
       setImages([])
@@ -136,6 +155,34 @@ export default function ProblemBox() {
             </button>
           </form>
         )}
+
+        {reports.length > 0 && (
+          <div className="mt-8">
+            <h2 className="mb-3 text-lg font-semibold">আগের Problem গুলো</h2>
+            <div className="space-y-3">
+              {reports.map((report) => (
+                <div key={report.id} className="rounded-xl border border-border bg-card p-4">
+                  <div className="mb-1 flex items-start justify-between gap-2">
+                    <p className="font-medium">{report.courseName}</p>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${report.seen ? "bg-green-500/10 text-green-500" : "bg-muted text-muted-foreground"}`}>{report.seen ? "দেখা হয়েছে" : "পাঠানো হয়েছে"}</span>
+                  </div>
+                  {report.createdAt > 0 && <p className="mb-2 text-xs text-muted-foreground">{new Date(report.createdAt).toLocaleString()}</p>}
+                  <p className="whitespace-pre-wrap break-words text-sm">{report.details}</p>
+                  {report.images.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {report.images.map((url, index) => (
+                        <button key={url} type="button" onClick={() => setLightbox({ images: report.images, index })} className="h-16 w-16 overflow-hidden rounded-lg border border-border">
+                          <img src={url} alt="Problem screenshot" className="h-full w-full object-cover" loading="lazy" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <ImageLightbox images={lightbox.images} index={lightbox.index} onIndexChange={(index) => setLightbox((current) => ({ ...current, index }))} onClose={() => setLightbox({ images: [], index: null })} />
       </div>
     </div>
   )

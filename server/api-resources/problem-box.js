@@ -10,8 +10,32 @@ const clean = (value, max) => String(value ?? '').replace(/\u0000/g, '').trim().
 
 export default async function problemBoxHandler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
+  if (req.method === 'GET') {
+    try {
+      const { decodedToken, db } = await requireAuthenticatedUser(req)
+      const snapshot = await db.collection('notifications').where('reporterId', '==', decodedToken.uid).get()
+      const reports = snapshot.docs
+        .map((item) => {
+          const data = item.data()
+          return {
+            id: item.id,
+            courseName: data.courseName || '',
+            details: data.details || '',
+            images: Array.isArray(data.images) ? data.images : [],
+            seen: Boolean(data.isRead),
+            createdAt: data.createdAt?.toMillis?.() || 0,
+          }
+        })
+        .sort((x, y) => y.createdAt - x.createdAt)
+        .slice(0, 30)
+      return res.status(200).json({ reports })
+    } catch (error) {
+      const status = error?.statusCode || 500
+      return res.status(status).json({ error: status >= 500 ? 'Could not load your problems' : error.message })
+    }
+  }
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST')
+    res.setHeader('Allow', 'GET, POST')
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
