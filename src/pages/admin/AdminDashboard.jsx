@@ -1,6 +1,6 @@
 "use client"
 
-import { Routes, Route, Link, Navigate, useLocation } from "react-router-dom"
+import { Routes, Route, Link, Navigate, useLocation, useSearchParams } from "react-router-dom"
 import { useEffect, useState } from "react"
 import {
   Users,
@@ -116,6 +116,9 @@ export default function AdminDashboard() {
   const fullAdmin = isFullAdmin(userProfile)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [problemUnread, setProblemUnread] = useState(0)
+  const [notifOpen, setNotifOpen] = useState(false)
+  const [searchParams] = useSearchParams()
 
   const canReadNotifications = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.NOTIFICATIONS)
   const canManageClasses = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.CLASSES)
@@ -125,10 +128,14 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (!canReadNotifications) {
       setUnreadCount(0)
+      setProblemUnread(0)
       return
     }
     const notificationsQuery = query(collection(db, "notifications"), where("isRead", "==", false))
-    return onSnapshot(notificationsQuery, (snapshot) => setUnreadCount(snapshot.size))
+    return onSnapshot(notificationsQuery, (snapshot) => {
+      setUnreadCount(snapshot.size)
+      setProblemUnread(snapshot.docs.filter((item) => item.data().type === "problem_report").length)
+    })
   }, [canReadNotifications])
 
   const navItems = [
@@ -243,7 +250,56 @@ export default function AdminDashboard() {
     </>
   )
 
+  const renderNotificationsGroup = (item, mobile) => {
+    const onPage = location.pathname.startsWith("/admin/notifications")
+    const open = notifOpen || onPage
+    const current = searchParams.get("group") || "access"
+    const Icon = item.icon
+    const accessUnread = Math.max(0, unreadCount - problemUnread)
+    const children = [
+      { id: "access", label: "Course Sales & Access", count: accessUnread },
+      { id: "problems", label: "Problem Box", count: problemUnread },
+    ]
+    return (
+      <div key={item.path}>
+        <button
+          type="button"
+          onClick={() => setNotifOpen((value) => !value)}
+          className={mobile
+            ? "w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-muted font-medium"
+            : `w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md hover:bg-muted text-xs ${onPage ? "font-medium" : "font-normal"}`}
+        >
+          <Icon className={mobile ? "w-5 h-5 flex-shrink-0" : "w-4 h-4 flex-shrink-0"} />
+          <span>{item.name}</span>
+          <NotificationBadge count={unreadCount} />
+          <ChevronDown className={`${unreadCount ? "" : "ml-auto"} w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        </button>
+        {open && (
+          <div className={`${mobile ? "ml-4 space-y-2 mt-2" : "ml-3 space-y-0.5 mt-0.5"} border-l border-border pl-2`}>
+            {children.map((child) => {
+              const active = onPage && current === child.id
+              return (
+                <Link
+                  key={child.id}
+                  to={`/admin/notifications?group=${child.id}`}
+                  onClick={mobile ? () => setMobileMenuOpen(false) : undefined}
+                  className={mobile
+                    ? `flex items-center gap-3 px-4 py-3 rounded-lg ${active ? "bg-gradient-to-r from-primary to-accent text-primary-foreground shadow-md" : "hover:bg-muted"}`
+                    : `flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs ${active ? "bg-primary text-primary-foreground shadow-sm font-medium" : "hover:bg-muted font-normal"}`}
+                >
+                  <span>{child.label}</span>
+                  <NotificationBadge count={child.count} />
+                </Link>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   const renderNavItem = (item, mobile = false) => {
+    if (item.id === ADMIN_PERMISSION_KEYS.NOTIFICATIONS) return renderNotificationsGroup(item, mobile)
     const isActive = item.path === "/admin"
       ? location.pathname === "/admin"
       : location.pathname.startsWith(item.path)

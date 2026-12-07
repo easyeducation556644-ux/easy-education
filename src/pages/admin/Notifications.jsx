@@ -6,7 +6,7 @@ import { Bell, Check, CheckCheck, Trash2, ExternalLink, DollarSign, GraduationCa
 import { collection, getDocs, updateDoc, deleteDoc, doc, query, orderBy, limit } from "firebase/firestore"
 import { db, auth } from "../../lib/firebase"
 import { toast } from "../../hooks/use-toast"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { format } from "date-fns"
 import ImageLightbox from "../../components/ImageLightbox"
 
@@ -17,7 +17,9 @@ export default function Notifications() {
   const [filter, setFilter] = useState("all") // all, unread, read
   const [openProblem, setOpenProblem] = useState(null)
   const [lightboxIndex, setLightboxIndex] = useState(null)
-  const [group, setGroup] = useState("all") // all, access (sales / course access), problems (Problem Box)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const group = ["all", "access", "problems"].includes(searchParams.get("group")) ? searchParams.get("group") : "access" // access (sales / course access), problems (Problem Box)
+  const setGroup = (value) => setSearchParams({ group: value }, { replace: true })
 
   useEffect(() => {
     fetchNotifications()
