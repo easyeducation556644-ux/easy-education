@@ -61,7 +61,7 @@ export default function CourseDetail() {
     getDoc(doc(db, ...TUTORIAL_VIDEOS_DOC))
       .then((snapshot) => {
         const videos = snapshot.exists() ? snapshot.data()?.videos : []
-        if (active) setTutorialVideos(Array.isArray(videos) ? videos.filter((video) => video?.url) : [])
+        if (active) setTutorialVideos(Array.isArray(videos) ? videos.filter((video) => video?.url && video.showInCourse !== false) : [])
       })
       .catch(() => {})
     return () => { active = false }

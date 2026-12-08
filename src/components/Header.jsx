@@ -15,6 +15,7 @@ import {
   Home,
   BookOpen,
   Newspaper,
+  PlayCircle,
   LifeBuoy,
   Users,
   Download,
@@ -274,6 +275,7 @@ export default function Header() {
     { name: "Courses", path: "/courses", icon: BookOpen },
     ...(currentUser ? [{ name: "Downloads", path: "/downloads", icon: Download }] : []),
     ...(announcementsEnabled ? [{ name: "Announcements", path: "/announcements", icon: Newspaper }] : []),
+    { name: "Tutorial Videos", path: "/tutorial-videos", icon: PlayCircle },
     ...(communityEnabled ? [{ name: "Community", path: "/community", icon: Users }] : []),
     ...(problemBoxEnabled ? [{ name: "Problem Box", path: "/problem-box", icon: LifeBuoy }] : []),
   ]

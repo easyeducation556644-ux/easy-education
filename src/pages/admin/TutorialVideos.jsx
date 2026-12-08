@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2, Video } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, Loader2, Pencil, Plus, Save, Trash2, Video, X } from "lucide-react"
 import { collection, doc, getDocFromServer, getDocs, setDoc, updateDoc } from "../../lib/cacheV2Firestore"
 import { db } from "../../lib/firebase"
 import { toast } from "../../hooks/use-toast"
@@ -98,13 +98,15 @@ export default function TutorialVideos() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
-  const [input, setInput] = useState({ title: "", url: "" })
+  const [input, setInput] = useState({ title: "", url: "", showInCourse: false })
+  const [editingIndex, setEditingIndex] = useState(null)
+  const [draft, setDraft] = useState({ title: "", url: "", showInCourse: false })
 
   useEffect(() => {
     getDocFromServer(doc(db, ...TUTORIAL_VIDEOS_DOC))
       .then((snapshot) => {
         const saved = snapshot.exists() ? snapshot.data()?.videos : []
-        setVideos(Array.isArray(saved) ? saved.filter((video) => video?.url) : [])
+        setVideos(Array.isArray(saved) ? saved.filter((video) => video?.url).map((video) => ({ ...video, showInCourse: video.showInCourse !== false })) : [])
       })
       .catch((error) => {
         console.error("Failed to load tutorial videos:", error)
@@ -130,8 +132,24 @@ export default function TutorialVideos() {
       toast({ variant: "error", title: "Invalid link", description: "Use a YouTube video link." })
       return
     }
-    change([...videos, { title, url }])
-    setInput({ title: "", url: "" })
+    change([...videos, { title, url, showInCourse: input.showInCourse }])
+    setInput({ title: "", url: "", showInCourse: false })
+  }
+
+  const startEdit = (index) => {
+    setEditingIndex(index)
+    setDraft({ title: videos[index].title || "", url: videos[index].url || "", showInCourse: videos[index].showInCourse !== false })
+  }
+
+  const applyEdit = () => {
+    const title = draft.title.trim()
+    const url = draft.url.trim()
+    if (!title || !youtubeIdFromUrl(url)) {
+      toast({ variant: "error", title: "Check the fields", description: "Give a title and a valid YouTube link." })
+      return
+    }
+    change(videos.map((video, i) => (i === editingIndex ? { ...video, title, url, showInCourse: draft.showInCourse } : video)))
+    setEditingIndex(null)
   }
 
   const move = (index, delta) => {
@@ -146,11 +164,11 @@ export default function TutorialVideos() {
     setSaving(true)
     try {
       await setDoc(doc(db, ...TUTORIAL_VIDEOS_DOC), {
-        videos: videos.map((video) => ({ title: String(video.title).trim(), url: String(video.url).trim() })),
+        videos: videos.map((video) => ({ title: String(video.title).trim(), url: String(video.url).trim(), showInCourse: video.showInCourse !== false })),
         updatedAt: new Date().toISOString(),
       })
       setDirty(false)
-      toast({ title: "Saved", description: "Tutorial videos now show on every course page." })
+      toast({ title: "Saved", description: "Tutorial videos updated." })
     } catch (error) {
       console.error("Failed to save tutorial videos:", error)
       toast({ variant: "error", title: "Save failed", description: error.message || "Please try again." })
@@ -165,7 +183,7 @@ export default function TutorialVideos() {
         <div>
           <h1 className="text-2xl font-bold">Tutorial Videos</h1>
           <p className="text-sm text-muted-foreground">
-            These videos appear first in “Demo Videos” on every course page, before the course’s own demo videos.
+            All videos show on the website’s Tutorial Videos page. Only the ones marked “Show on course pages” (e.g. how to buy) also appear on every course page.
           </p>
         </div>
         <button
@@ -197,6 +215,10 @@ export default function TutorialVideos() {
             className="w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </label>
+        <label className="flex items-center gap-2 text-sm md:col-span-3">
+          <input type="checkbox" checked={input.showInCourse} onChange={(event) => setInput((current) => ({ ...current, showInCourse: event.target.checked }))} />
+          Also show on course pages (use for “how to buy”)
+        </label>
         <button type="submit" className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-primary/10 text-primary hover:bg-primary/20">
           <Plus className="w-4 h-4" />
           Add
@@ -219,11 +241,32 @@ export default function TutorialVideos() {
                 <div className="w-32 aspect-video rounded-md overflow-hidden bg-muted flex-shrink-0">
                   {id ? <img src={`https://img.youtube.com/vi/${id}/mqdefault.jpg`} alt="" className="w-full h-full object-cover" /> : null}
                 </div>
+                {editingIndex === index ? (
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <input value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} placeholder="Title" className="w-full px-3 py-1.5 bg-background border border-border rounded-lg text-sm" />
+                    <input value={draft.url} onChange={(event) => setDraft((current) => ({ ...current, url: event.target.value }))} placeholder="YouTube link" className="w-full px-3 py-1.5 bg-background border border-border rounded-lg text-sm" />
+                    <label className="flex items-center gap-2 text-xs">
+                      <input type="checkbox" checked={draft.showInCourse} onChange={(event) => setDraft((current) => ({ ...current, showInCourse: event.target.checked }))} />
+                      Show on course pages
+                    </label>
+                    <div className="flex gap-2">
+                      <button onClick={applyEdit} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs"><Check className="w-3.5 h-3.5" />Done</button>
+                      <button onClick={() => setEditingIndex(null)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs"><X className="w-3.5 h-3.5" />Cancel</button>
+                    </div>
+                  </div>
+                ) : (
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{video.title}</p>
                   <p className="text-xs text-muted-foreground truncate">{video.url}</p>
+                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] ${video.showInCourse !== false ? "bg-green-500/10 text-green-500" : "bg-muted text-muted-foreground"}`}>
+                    {video.showInCourse !== false ? "Tutorial page + course pages" : "Tutorial page only"}
+                  </span>
                 </div>
+                )}
                 <div className="flex items-center gap-1">
+                  <button onClick={() => startEdit(index)} className="p-2 rounded-md hover:bg-muted" title="Edit">
+                    <Pencil className="w-4 h-4" />
+                  </button>
                   <button onClick={() => move(index, -1)} disabled={index === 0} className="p-2 rounded-md hover:bg-muted disabled:opacity-30" title="Move up">
                     <ArrowUp className="w-4 h-4" />
                   </button>

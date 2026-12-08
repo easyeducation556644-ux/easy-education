@@ -106,6 +106,9 @@ export default function Footer() {
                   Announcements
                 </Link>
               )}
+              <Link to="/tutorial-videos" className="text-muted-foreground hover:text-primary transition-colors text-sm">
+                Tutorial Videos
+              </Link>
               {features.problemBoxEnabled && (
                 <Link to="/problem-box" className="text-muted-foreground hover:text-primary transition-colors text-sm">
                   Problem Box
