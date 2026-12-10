@@ -197,6 +197,20 @@ export async function updateFolder(courseId, folderId, changes) {
   })
 }
 
+// Saves a new order for the folders inside one parent. `orderedIds` is the full list, first to last.
+// Students read the same `order` field, so they see this order straight away.
+export async function reorderFolders(courseId, parentId, orderedIds) {
+  return mutateFolders(courseId, (folders) => {
+    const position = new Map(orderedIds.map((id, index) => [id, (index + 1) * 10]))
+    const next = folders.map((folder) =>
+      position.has(folder.id) && (folder.parentId || ROOT_FOLDER_ID) === (parentId || ROOT_FOLDER_ID)
+        ? { ...folder, order: position.get(folder.id), updatedAt: new Date().toISOString() }
+        : folder,
+    )
+    return { folders: next }
+  })
+}
+
 // Only empty folders can be deleted, so no class is ever lost by accident.
 export async function deleteFolder(courseId, folderId, classesInCourse = []) {
   return mutateFolders(courseId, (folders) => {

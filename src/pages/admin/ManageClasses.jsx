@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { motion } from "framer-motion"
-import { Plus, X, Wrench, Archive, Folder, FolderPlus, ChevronRight, ArrowLeft, Pencil, Trash2, Download, Search, Home } from "lucide-react"
+import { Plus, X, Wrench, Archive, Folder, FolderPlus, ChevronRight, ChevronLeft, ArrowLeft, Pencil, Trash2, Download, Search, Home } from "lucide-react"
 import {
   addDoc,
   collection,
@@ -44,6 +44,7 @@ import {
   storedFolderId,
   setCourseLayout,
   updateFolder,
+  reorderFolders,
   applyFolderTree,
   countTreeFolders,
   loadFolderPresets,
@@ -141,6 +142,8 @@ export default function ManageClasses() {
   const [currentFolderId, setCurrentFolderId] = useState(ROOT_FOLDER_ID)
   const [folderForm, setFolderForm] = useState(emptyFolderForm)
   const [folderSaving, setFolderSaving] = useState(false)
+  const [dragFolderId, setDragFolderId] = useState(null)
+  const [dropFolderId, setDropFolderId] = useState(null)
   const [folderPresets, setFolderPresets] = useState(null)
   const [selectedClassIds, setSelectedClassIds] = useState([])
   const [moveTargetFolderId, setMoveTargetFolderId] = useState(ROOT_FOLDER_ID)
@@ -655,6 +658,21 @@ export default function ManageClasses() {
 
   const closeFolderForm = () => setFolderForm(emptyFolderForm)
 
+  // Drag a folder card (or use the arrows) to change its position. Students see the same order.
+  const moveFolderTo = async (folderId, targetIndex) => {
+    const ids = visibleFolders.map((folder) => folder.id)
+    const from = ids.indexOf(folderId)
+    if (from < 0 || targetIndex < 0 || targetIndex >= ids.length || from === targetIndex) return
+    ids.splice(targetIndex, 0, ids.splice(from, 1)[0])
+    try {
+      const { course } = await reorderFolders(selectedCourse, currentFolderId, ids)
+      replaceCourse(course)
+    } catch (error) {
+      console.error("Error reordering folders:", error)
+      toast({ variant: "error", title: "Order not saved", description: error.message || "Please try again." })
+    }
+  }
+
   const selectedFolderPreset = !folderForm.folder && folderForm.presetId
     ? (folderPresets || []).find((item) => item.id === folderForm.presetId) || null
     : null
@@ -948,16 +966,33 @@ export default function ManageClasses() {
 
           {!showArchivedClasses && (
             <div className="mb-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-              {visibleFolders.map((folder) => {
+              {visibleFolders.map((folder, folderIndex) => {
                 const stats = folderStats.get(folder.id) || { folders: 0, classes: 0 }
                 return (
-                  <div key={folder.id} role="button" tabIndex={0} onClick={() => setCurrentFolderId(folder.id)} onKeyDown={(event) => { if (event.key === "Enter") setCurrentFolderId(folder.id) }} className="group relative bg-card border border-border rounded-xl overflow-hidden cursor-pointer hover:border-primary/60 hover:shadow-md transition-all">
+                  <div
+                    key={folder.id}
+                    role="button"
+                    tabIndex={0}
+                    draggable
+                    onDragStart={() => setDragFolderId(folder.id)}
+                    onDragOver={(event) => { event.preventDefault(); if (dragFolderId && dragFolderId !== folder.id) setDropFolderId(folder.id) }}
+                    onDragLeave={() => setDropFolderId((current) => (current === folder.id ? null : current))}
+                    onDrop={(event) => { event.preventDefault(); if (dragFolderId) moveFolderTo(dragFolderId, folderIndex); setDragFolderId(null); setDropFolderId(null) }}
+                    onDragEnd={() => { setDragFolderId(null); setDropFolderId(null) }}
+                    onClick={() => setCurrentFolderId(folder.id)}
+                    onKeyDown={(event) => { if (event.key === "Enter") setCurrentFolderId(folder.id) }}
+                    className={`group relative bg-card border rounded-xl overflow-hidden cursor-pointer hover:border-primary/60 hover:shadow-md transition-all ${dropFolderId === folder.id ? "border-primary ring-2 ring-primary/40" : "border-border"} ${dragFolderId === folder.id ? "opacity-40" : ""}`}
+                  >
                     <div className="aspect-[4/3] bg-primary/10 flex items-center justify-center overflow-hidden">
                       {folder.imageUrl ? <img src={folder.imageUrl} alt={folder.title} className="w-full h-full object-cover" loading="lazy" onError={(event) => { event.currentTarget.style.display = "none" }} /> : <Folder className="w-14 h-14 text-primary fill-primary/20" />}
                     </div>
                     <div className="p-3">
                       <p className="font-semibold text-sm truncate" title={folder.title}>{folder.title}</p>
                       <p className="text-[11px] text-muted-foreground mt-0.5">{stats.folders ? `${stats.folders} folder${stats.folders > 1 ? "s" : ""} · ` : ""}{stats.classes} class{stats.classes === 1 ? "" : "es"}</p>
+                    </div>
+                    <div className="absolute top-2 left-2 flex gap-1 opacity-100 sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                      <button onClick={(event) => { event.stopPropagation(); moveFolderTo(folder.id, folderIndex - 1) }} disabled={folderIndex === 0} className="p-1.5 rounded-md bg-background/90 border border-border hover:bg-muted disabled:opacity-30" title="Move earlier"><ChevronLeft className="w-3.5 h-3.5" /></button>
+                      <button onClick={(event) => { event.stopPropagation(); moveFolderTo(folder.id, folderIndex + 1) }} disabled={folderIndex === visibleFolders.length - 1} className="p-1.5 rounded-md bg-background/90 border border-border hover:bg-muted disabled:opacity-30" title="Move later"><ChevronRight className="w-3.5 h-3.5" /></button>
                     </div>
                     <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                       <button onClick={(event) => { event.stopPropagation(); openFolderForm(folder) }} className="p-1.5 rounded-md bg-background/90 border border-border hover:bg-muted" title="Rename / change image"><Pencil className="w-3.5 h-3.5" /></button>
