@@ -1,5 +1,12 @@
 import { initializeApp } from "firebase/app"
-import { getAuth, GoogleAuthProvider } from "firebase/auth"
+import {
+  GoogleAuthProvider,
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+} from "firebase/auth"
 import {
   initializeFirestore,
   memoryLocalCache,
@@ -93,7 +100,22 @@ function installAuthenticatedEnrollmentFetch() {
 
 try {
   app = initializeApp(firebaseConfig)
-  auth = getAuth(app)
+  // Keep the sign-in alive across restarts: IndexedDB first, localStorage as a fallback when
+  // IndexedDB is unavailable or flaky (in-app browsers, low storage, some private modes).
+  try {
+    auth = initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    })
+  } catch {
+    auth = getAuth(app)
+  }
+  // Ask the browser not to evict this site's storage (sign-in + the large offline cache) when disk is low.
+  try {
+    navigator.storage?.persist?.()
+  } catch {
+    // Not supported: nothing to do.
+  }
   installAuthenticatedEnrollmentFetch()
   clearLegacyCacheMarkers()
 
