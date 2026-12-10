@@ -2,7 +2,7 @@ import { initializeApp, getApps, cert, applicationDefault } from 'firebase-admin
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { sendEnrollmentSMS } from './send-sms.js';
-import { sendOrderToTelegram } from './telegram-sales.js';
+import { sendOrderToTelegram } from '../../server/utils/telegram-sales.js';
 
 let db;
 let messaging;
