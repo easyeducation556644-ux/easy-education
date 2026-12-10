@@ -2,6 +2,7 @@ import { initializeApp, getApps, cert, applicationDefault } from 'firebase-admin
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { sendEnrollmentSMS } from './send-sms.js';
+import { sendOrderToTelegram } from './telegram-sales.js';
 
 let db;
 let messaging;
@@ -408,6 +409,12 @@ export async function processPaymentAndEnrollUser(paymentData) {
         });
       } catch (notifyError) {
         console.error('Failed to notify admins:', notifyError);
+      }
+
+      try {
+        await sendOrderToTelegram(paymentRecord);
+      } catch (telegramError) {
+        console.error('Failed to forward order to Telegram:', telegramError);
       }
 
       try {
