@@ -9,6 +9,7 @@ import { saveAdminFCMToken } from "../../lib/notifications"
 import { requestNotificationPermission } from "../../lib/pwa"
 import { uploadImageToImgBB } from "../../lib/imgbb"
 import ArchiveCoverSetting from "./ArchiveCoverSetting"
+import TelegramOrderSetting from "./TelegramOrderSetting"
 
 export default function WebsiteSettings() {
   const [loading, setLoading] = useState(true)
@@ -610,6 +611,7 @@ export default function WebsiteSettings() {
       </div>
       <div className="mt-6">
         <ArchiveCoverSetting />
+        <TelegramOrderSetting />
       </div>
     </div>
   )

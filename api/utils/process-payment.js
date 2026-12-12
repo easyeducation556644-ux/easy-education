@@ -412,7 +412,7 @@ export async function processPaymentAndEnrollUser(paymentData) {
       }
 
       try {
-        await sendOrderToTelegram(paymentRecord);
+        await sendOrderToTelegram(paymentRecord, db);
       } catch (telegramError) {
         console.error('Failed to forward order to Telegram:', telegramError);
       }
