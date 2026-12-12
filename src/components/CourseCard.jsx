@@ -14,7 +14,7 @@ import { courseContentPath } from "../lib/classFolders"
 
 export default function CourseCard({ course, onAddToCart, showProgress = false, showResources = false, showMinimal = false }) {
   const { addToCart, removeFromCart, cartItems, openCart } = useCart()
-  const { currentUser } = useAuth()
+  const { currentUser, canOpenAnyCourse, hasEveryCourse } = useAuth()
   const navigate = useNavigate()
   const [isPurchased, setIsPurchased] = useState(false)
   const [isInCart, setIsInCart] = useState(false)
@@ -33,10 +33,11 @@ export default function CourseCard({ course, onAddToCart, showProgress = false, 
     setLoading(true)
     checkIfPurchased()
     checkPendingPayment()
-  }, [currentUser, course.id])
+  }, [currentUser, course.id, hasEveryCourse])
 
   useEffect(() => {
-    if (isPurchased) {
+    // Accounts open to every course skip the per-card progress queries.
+    if (isPurchased && !canOpenAnyCourse(course.id)) {
       calculateProgress()
     }
   }, [isPurchased, currentUser])
@@ -50,6 +51,12 @@ export default function CourseCard({ course, onAddToCart, showProgress = false, 
   const checkIfPurchased = async () => {
     if (!currentUser) {
       setIsPurchased(false)
+      setLoading(false)
+      return
+    }
+
+    if (canOpenAnyCourse(course.id)) {
+      setIsPurchased(true)
       setLoading(false)
       return
     }

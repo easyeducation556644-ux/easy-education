@@ -43,7 +43,7 @@ function writeCachedEnrollmentCount(courseId, count) {
 export default function CourseDetail() {
   const { courseId } = useParams()
   const navigate = useNavigate()
-  const { currentUser } = useAuth()
+  const { currentUser, canOpenAnyCourse, hasEveryCourse } = useAuth()
   const { setCartItem } = useCart()
   const [course, setCourse] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -125,6 +125,12 @@ export default function CourseDetail() {
       return
     }
 
+    if (canOpenAnyCourse(resolvedCourseId)) {
+      setHasAccess(true)
+      setHasPendingPayment(false)
+      return
+    }
+
     try {
       const pendingPromise = getDocs(
         query(
@@ -171,7 +177,7 @@ export default function CourseDetail() {
   useEffect(() => {
     if (!course?.id) return
     refreshAccess(course.id)
-  }, [course?.id, currentUser?.uid])
+  }, [course?.id, currentUser?.uid, hasEveryCourse])
 
   useEffect(() => {
     if (!course?.id || !currentUser?.uid) return

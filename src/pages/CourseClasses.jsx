@@ -23,7 +23,7 @@ export default function CourseClasses() {
   const { courseId, subject, chapter } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const { currentUser, isAdmin } = useAuth()
+  const { currentUser, isAdmin, canOpenAnyCourse, hasEveryCourse } = useAuth()
   const [course, setCourse] = useState(null)
   const [actualCourseId, setActualCourseId] = useState(null)
   const [classes, setClasses] = useState([])
@@ -43,7 +43,7 @@ export default function CourseClasses() {
 
   useEffect(() => {
     fetchCourseData()
-  }, [courseId, currentUser?.uid, isAdmin, groupId])
+  }, [courseId, currentUser?.uid, isAdmin, hasEveryCourse, groupId])
 
   useEffect(() => {
     if (!actualCourseId) return
@@ -138,7 +138,7 @@ export default function CourseClasses() {
         setClassGroup(null)
       }
 
-      if (isAdmin) {
+      if (isAdmin || canOpenAnyCourse(resolvedCourseId)) {
         setHasAccess(true)
       } else if (currentUser) {
         const userCourseDoc = await getDoc(doc(db, "userCourses", `${currentUser.uid}_${resolvedCourseId}`))

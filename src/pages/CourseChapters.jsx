@@ -37,7 +37,7 @@ export default function CourseChapters() {
   const { courseId, subject } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const { currentUser, isAdmin } = useAuth()
+  const { currentUser, isAdmin, canOpenAnyCourse, hasEveryCourse } = useAuth()
   const { getExamsByCourse } = useExam()
   const [course, setCourse] = useState(null)
   const [actualCourseId, setActualCourseId] = useState(null)
@@ -66,7 +66,7 @@ export default function CourseChapters() {
 
   useEffect(() => {
     fetchCourseData()
-  }, [courseId, subject])
+  }, [courseId, subject, hasEveryCourse])
 
   useEffect(() => {
     if (currentUser && actualCourseId) {
@@ -174,7 +174,7 @@ export default function CourseChapters() {
         setCourse(courseData)
         setActualCourseId(resolvedCourseId)
 
-        if (isAdmin) {
+        if (isAdmin || canOpenAnyCourse(resolvedCourseId)) {
           setHasAccess(true)
         } else if (currentUser) {
           const enrollmentDoc = await getDoc(

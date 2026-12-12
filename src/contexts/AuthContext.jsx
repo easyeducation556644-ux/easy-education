@@ -16,6 +16,7 @@ import { BanOverlay } from "../components/BanOverlay"
 import { usePresence } from "../hooks/usePresence"
 import { removeOfflineVideosForUser } from "../lib/offlineVideos"
 import { hasNativeDownloader, nativeRequest } from "../lib/nativeAndroid"
+import { canOpenAnyCourse, hasEveryCourse } from "../lib/courseAccess"
 
 const AuthContext = createContext({})
 
@@ -961,6 +962,8 @@ export function AuthProvider({ children }) {
     signOut,
     loading,
     isAdmin: userProfile?.role === "admin",
+    canOpenAnyCourse: (courseId) => canOpenAnyCourse(userProfile, courseId),
+    hasEveryCourse: hasEveryCourse(userProfile),
     isAdminPanelUser: userProfile?.role === "admin" || ["class_pdf_admin", "exam_create_admin", "class_exam_admin"].includes(userProfile?.role),
     isBanned: banInfo?.isBanned || false,
     banInfo,

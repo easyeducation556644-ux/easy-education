@@ -35,7 +35,7 @@ function isArchivedClass(cls) {
 export default function CourseFolders() {
   const { courseId, folderId = ROOT_FOLDER_ID } = useParams()
   const navigate = useNavigate()
-  const { currentUser, isAdmin } = useAuth()
+  const { currentUser, isAdmin, canOpenAnyCourse, hasEveryCourse } = useAuth()
   const [course, setCourse] = useState(null)
   const [actualCourseId, setActualCourseId] = useState(null)
   const [classes, setClasses] = useState([])
@@ -53,7 +53,7 @@ export default function CourseFolders() {
 
   useEffect(() => {
     fetchCourseData()
-  }, [courseId, currentUser?.uid, isAdmin])
+  }, [courseId, currentUser?.uid, isAdmin, hasEveryCourse])
 
   useEffect(() => {
     if (!actualCourseId) return
@@ -113,7 +113,7 @@ export default function CourseFolders() {
       setCourse(courseData)
       setActualCourseId(resolvedCourseId)
 
-      if (isAdmin) {
+      if (isAdmin || canOpenAnyCourse(resolvedCourseId)) {
         setHasAccess(true)
       } else if (currentUser) {
         const userCourseDoc = enrollmentPromise && resolvedCourseId === courseId

@@ -17,7 +17,7 @@ function viewKey(uid) {
 }
 
 export default function MyCourses() {
-  const { currentUser } = useAuth()
+  const { currentUser, isAdmin, hasEveryCourse } = useAuth()
   const navigate = useNavigate()
   const initialRef = useRef(readViewSnapshot(viewKey(currentUser?.uid)))
   const [purchasedCourses, setPurchasedCourses] = useState(() => initialRef.current?.courses || [])
@@ -173,9 +173,32 @@ export default function MyCourses() {
           }
         }))).filter(Boolean)
 
+        // Accounts open to every course (full admin / classes moderator / "All courses" users)
+        // also list every other course, so new courses appear automatically. These entries skip
+        // the per-course progress queries.
+        let allBuilt = built
+        if (hasEveryCourse) {
+          const catalogSnapshot = await getDocs(collection(db, "courses"))
+          const have = new Set(built.map((item) => item.id))
+          const extras = catalogSnapshot.docs
+            .map((item) => ({ id: item.id, ...item.data() }))
+            .filter((item) => item.courseFormat !== "bundle" && !have.has(item.id) && (isAdmin || item.publishStatus !== "draft"))
+            .sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")))
+            .map((item) => ({
+              ...item,
+              enrolledAt: null,
+              totalClasses: null,
+              watchedClasses: 0,
+              progressPercent: 0,
+              isCompleted: false,
+              viewOnly: true,
+            }))
+          allBuilt = [...built, ...extras]
+        }
+
         if (cancelled) return
-        setPurchasedCourses(built)
-        writeViewSnapshot(key, { courses: built })
+        setPurchasedCourses(allBuilt)
+        writeViewSnapshot(key, { courses: allBuilt })
       } catch (error) {
         console.error("Error loading My Courses cache:", error)
       } finally {
@@ -185,7 +208,7 @@ export default function MyCourses() {
 
     load()
     return () => { cancelled = true }
-  }, [currentUser?.uid, cacheRevision])
+  }, [currentUser?.uid, cacheRevision, hasEveryCourse, isAdmin])
 
   const getFilteredCourses = () => {
     switch (filter) {
@@ -276,9 +299,11 @@ export default function MyCourses() {
                           <BookOpen className="w-12 h-12 text-primary/50" />
                         </div>
                       )}
-                      <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm px-3 py-1 rounded-full">
-                        <p className="text-xs font-semibold text-white">{course.progressPercent}%</p>
-                      </div>
+                      {!course.viewOnly && (
+                        <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm px-3 py-1 rounded-full">
+                          <p className="text-xs font-semibold text-white">{course.progressPercent}%</p>
+                        </div>
+                      )}
                       {course.isCompleted && (
                         <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                           <div className="bg-green-500 rounded-full p-3"><CheckCircle className="w-8 h-8 text-white" /></div>
@@ -293,16 +318,18 @@ export default function MyCourses() {
                           {getCourseCategories(course).join(", ") || "Uncategorized"}
                         </p>
                       </div>
-                      <div className="space-y-1">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="text-muted-foreground">Progress</span>
-                          <span className="font-semibold">{course.watchedClasses}/{course.totalClasses} classes</span>
+                      {!course.viewOnly && (
+                        <div className="space-y-1">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="text-muted-foreground">Progress</span>
+                            <span className="font-semibold">{course.watchedClasses}/{course.totalClasses} classes</span>
+                          </div>
+                          <ProgressBar progress={course.progressPercent} showLabel={false} showPercentage={false} animated />
                         </div>
-                        <ProgressBar progress={course.progressPercent} showLabel={false} showPercentage={false} animated />
-                      </div>
+                      )}
                       <div className="flex items-center gap-4 text-xs text-muted-foreground pt-2 border-t border-border">
                         <div className="flex items-center gap-1"><Clock className="w-4 h-4" /><span>Self-paced</span></div>
-                        <div className="flex items-center gap-1"><BookOpen className="w-4 h-4" /><span>{course.totalClasses} classes</span></div>
+                        {!course.viewOnly && <div className="flex items-center gap-1"><BookOpen className="w-4 h-4" /><span>{course.totalClasses} classes</span></div>}
                       </div>
                       <button
                         onClick={() => navigate(courseContentPath(course, course.id))}

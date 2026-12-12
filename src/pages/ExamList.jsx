@@ -13,7 +13,7 @@ import { isFirebaseId } from "../lib/utils/slugUtils"
 export default function ExamList() {
   const { courseId } = useParams()
   const navigate = useNavigate()
-  const { currentUser, isAdmin } = useAuth()
+  const { currentUser, isAdmin, canOpenAnyCourse, hasEveryCourse } = useAuth()
   const { getActiveExamsByCourse, getArchivedExamsByCourse, getExamResult } = useExam()
   const [course, setCourse] = useState(null)
   const [actualCourseId, setActualCourseId] = useState(null)
@@ -26,7 +26,7 @@ export default function ExamList() {
 
   useEffect(() => {
     fetchData()
-  }, [courseId])
+  }, [courseId, hasEveryCourse])
 
   const fetchData = async () => {
     try {
@@ -59,7 +59,7 @@ export default function ExamList() {
       setCourse(courseData)
       setActualCourseId(resolvedCourseId)
 
-      if (isAdmin) {
+      if (isAdmin || canOpenAnyCourse(resolvedCourseId)) {
         setHasAccess(true)
       } else if (currentUser) {
         const enrollmentDoc = await getDoc(

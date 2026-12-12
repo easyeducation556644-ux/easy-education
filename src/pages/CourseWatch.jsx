@@ -92,7 +92,7 @@ function formatUploadTime(value) {
 export default function CourseWatch() {
   const { courseId, classId } = useParams()
   const navigate = useNavigate()
-  const { currentUser, isAdmin } = useAuth()
+  const { currentUser, isAdmin, canOpenAnyCourse, hasEveryCourse } = useAuth()
   const nativeApp = hasNativeDownloader()
 
   const [course, setCourse] = useState(null)
@@ -118,7 +118,7 @@ export default function CourseWatch() {
 
   useEffect(() => {
     fetchCourseAccess()
-  }, [courseId, currentUser?.uid, isAdmin])
+  }, [courseId, currentUser?.uid, isAdmin, hasEveryCourse])
 
   useEffect(() => {
     if (!actualCourseId) return
@@ -242,7 +242,7 @@ export default function CourseWatch() {
 
       setCourse(courseData)
       setActualCourseId(resolvedCourseId)
-      if (isAdmin) {
+      if (isAdmin || canOpenAnyCourse(resolvedCourseId)) {
         setHasAccess(true)
       } else if (currentUser) {
         const enrollment = await getDoc(doc(db, "userCourses", `${currentUser.uid}_${resolvedCourseId}`))

@@ -15,7 +15,7 @@ import { courseUsesFolders } from "../lib/classFolders"
 export default function CourseSubjects() {
   const { courseId } = useParams()
   const navigate = useNavigate()
-  const { currentUser, isAdmin } = useAuth()
+  const { currentUser, isAdmin, canOpenAnyCourse, hasEveryCourse } = useAuth()
   const { getExamsByCourse } = useExam()
   const [course, setCourse] = useState(null)
   const [actualCourseId, setActualCourseId] = useState(null)
@@ -37,7 +37,7 @@ export default function CourseSubjects() {
 
   useEffect(() => {
     fetchCourseData()
-  }, [courseId])
+  }, [courseId, hasEveryCourse])
 
   useEffect(() => {
     if (currentUser && actualCourseId) {
@@ -145,7 +145,7 @@ export default function CourseSubjects() {
         setCourse(courseData)
         setActualCourseId(resolvedCourseId)
 
-        if (isAdmin) {
+        if (isAdmin || canOpenAnyCourse(resolvedCourseId)) {
           setHasAccess(true)
         } else if (currentUser) {
           const enrollmentDoc = await getDoc(
