@@ -468,7 +468,6 @@ async function assertClassDownloadAccess(uid, classId, videoUrl) {
   if (enrollment.exists && enrollment.data()?.userId === uid && enrollment.data()?.courseId === courseId) return;
   const profile = await db.collection("users").doc(uid).get();
   if (profile.exists && profile.data()?.role === "admin") return;
-  if (profile.exists && profile.data()?.courseAccess?.allCourses === true) return;
   const error = new Error("You do not have enrollment access to this class");
   error.statusCode = 403;
   throw error;

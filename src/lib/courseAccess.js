@@ -1,9 +1,5 @@
 import { ALL_COURSES, ADMIN_PERMISSION_KEYS, getAllowedCourseIds } from "./adminPermissions"
 
-// A normal user can be given "all courses" by an admin. It lives in users/{uid}.courseAccess,
-// a field students cannot write themselves, and also covers courses added later.
-export const hasAllCoursesFlag = (userProfile) => userProfile?.courseAccess?.allCourses === true
-
 // Staff accounts see every course they manage the classes of: a Full Admin sees all,
 // a Custom Moderator with "Classes & PDF" sees all (or only the courses picked for that page).
 const staffCanOpenCourse = (userProfile, courseId) => {
@@ -14,10 +10,8 @@ const staffCanOpenCourse = (userProfile, courseId) => {
 }
 
 // True when this account may open a course without buying or being enrolled in it.
-export const canOpenAnyCourse = (userProfile, courseId) =>
-  hasAllCoursesFlag(userProfile) || staffCanOpenCourse(userProfile, courseId)
+export const canOpenAnyCourse = (userProfile, courseId) => staffCanOpenCourse(userProfile, courseId)
 
 // True when the account is open to every course (used by My Courses to list them all).
 export const hasEveryCourse = (userProfile) =>
-  hasAllCoursesFlag(userProfile) ||
-  (userProfile?.role === "admin" && getAllowedCourseIds(userProfile, ADMIN_PERMISSION_KEYS.CLASSES) === null)
+  userProfile?.role === "admin" && getAllowedCourseIds(userProfile, ADMIN_PERMISSION_KEYS.CLASSES) === null

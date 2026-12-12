@@ -173,7 +173,7 @@ export default function MyCourses() {
           }
         }))).filter(Boolean)
 
-        // Accounts open to every course (full admin / classes moderator / "All courses" users)
+        // Accounts open to every course (full admin / classes moderator)
         // also list every other course, so new courses appear automatically. These entries skip
         // the per-course progress queries.
         let allBuilt = built

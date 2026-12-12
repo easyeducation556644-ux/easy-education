@@ -15,7 +15,6 @@ import {
   AlertTriangle,
   Wrench,
   Camera,
-  Library,
 } from "lucide-react"
 import {
   addDoc,
@@ -274,35 +273,6 @@ export default function ManageUsers() {
           fetchUsers()
         } catch (error) {
           toast({ variant: "error", title: "Capture Access Failed", description: error.message || "Failed to update screen capture access." })
-        }
-      },
-    })
-  }
-
-  // Gives a normal account every course (including courses added later), or takes it back.
-  const handleAllCoursesAccess = (user) => {
-    if (!canGrant || allowedUsersCourseIds !== null || !user?.id) return
-    const willGrant = user.courseAccess?.allCourses !== true
-    setConfirmDialog({
-      isOpen: true,
-      title: willGrant ? "Give access to all courses" : "Remove access to all courses",
-      message: willGrant
-        ? `${user.name || user.email} will be able to open every course, including courses added later. Courses they were individually enrolled in stay as they are.`
-        : `${user.name || user.email} will lose the all-courses access. Courses they were individually enrolled in stay as they are.`,
-      variant: willGrant ? "default" : "destructive",
-      onConfirm: async () => {
-        try {
-          await updateDoc(doc(db, "users", user.id), {
-            courseAccess: {
-              allCourses: willGrant,
-              updatedAt: serverTimestamp(),
-              updatedBy: userProfile?.id || currentUser?.uid || "unknown",
-            },
-          })
-          showSuccess(willGrant ? "This user now has access to all courses." : "All-courses access removed.")
-          fetchUsers()
-        } catch (error) {
-          toast({ variant: "error", title: "Update Failed", description: error.message || "Failed to update course access." })
         }
       },
     })
@@ -650,7 +620,6 @@ export default function ManageUsers() {
                   if (canViewDetails) actions.push({ id: "info", label: "User info", icon: Info, className: "text-blue-500 border-blue-500/20", onClick: () => { setSelectedUser(user); setShowUserDetailsModal(true) } })
                   if (canBan) actions.push({ id: "ban", label: user.banned ? "Unban user" : "Ban user", icon: Ban, className: user.banned ? "text-green-500 border-green-500/20" : "text-yellow-500 border-yellow-500/20", onClick: () => handleBanUser(user.id, user.banned) })
                   if (canGrant) actions.push({ id: "grant", label: "Grant course", icon: UserPlus, className: "text-green-500 border-green-500/20", onClick: () => { setSelectedUser(user); setSelectedCoursesForGrant([]); setCourseSearchQuery(""); setShowGrantAccessModal(true) } })
-                  if (canGrant && allowedUsersCourseIds === null) actions.push({ id: "all-courses", label: user.courseAccess?.allCourses === true ? "Remove all courses" : "All courses", icon: Library, className: user.courseAccess?.allCourses === true ? "text-orange-500 border-orange-500/20" : "text-purple-500 border-purple-500/20", onClick: () => handleAllCoursesAccess(user) })
                   if (canManageCourses && scopedEnrollments.length > 0) actions.push({ id: "courses", label: "Manage courses", icon: BookOpen, className: "text-blue-500 border-blue-500/20", badge: scopedEnrollments.length, onClick: () => { setSelectedUser(user); setShowRemoveModal(true) } })
                   if (canCapture) actions.push({ id: "capture", label: user.allowScreenCapture === true ? "Restrict capture" : "Allow capture", icon: Camera, className: user.allowScreenCapture === true ? "text-orange-500 border-orange-500/20" : "text-cyan-500 border-cyan-500/20", onClick: () => handleScreenCaptureAccess(user) })
                   if (canDelete) actions.push({ id: "delete", label: "Delete user", icon: Trash2, className: "text-red-500 border-red-500/20", onClick: () => handleDeleteUser(user.id) })
@@ -667,7 +636,7 @@ export default function ManageUsers() {
                         </div>
                       </td>
                       <td className="px-4 py-4 text-sm text-muted-foreground">{user.email}</td>
-                      <td className="px-4 py-4"><span className="px-2.5 py-1 rounded-full text-xs bg-primary/10 text-primary whitespace-nowrap inline-block">{getRoleLabel(user.role, user.adminAccess)}</span>{user.courseAccess?.allCourses === true && <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] bg-purple-500/10 text-purple-500 whitespace-nowrap inline-block">All courses</span>}</td>
+                      <td className="px-4 py-4"><span className="px-2.5 py-1 rounded-full text-xs bg-primary/10 text-primary whitespace-nowrap inline-block">{getRoleLabel(user.role, user.adminAccess)}</span></td>
                       <td className="px-4 py-4"><span className={`px-2.5 py-1 rounded-full text-xs ${user.banned ? "bg-red-500/10 text-red-500" : "bg-green-500/10 text-green-500"}`}>{user.banned ? "Banned" : "Active"}</span></td>
                       <td className="px-4 py-4">
                         <div className={`flex items-center justify-end flex-wrap ${expanded ? "gap-2" : "gap-1"}`}>

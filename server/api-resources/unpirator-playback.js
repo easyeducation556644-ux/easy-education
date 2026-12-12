@@ -64,8 +64,6 @@ async function hasCourseAccess(db, uid, sourceUrl, timing = {}) {
   const userSnapshot = await db.collection("users").doc(uid).get()
   timing.userReadMs = msSince(started)
   if (userSnapshot.exists && userSnapshot.data()?.role === "admin") return true
-  // An admin can open every course for a normal account ("All courses" access).
-  if (userSnapshot.exists && userSnapshot.data()?.courseAccess?.allCourses === true) return true
 
   started = Date.now()
   const classesSnapshot = await db.collection("classes")
