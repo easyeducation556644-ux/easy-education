@@ -1,8 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ArrowLeft, Info, Loader2, Search, X } from "lucide-react"
+import { ArrowLeft, Info, Loader2, Search, Trash2, X } from "lucide-react"
 import { useAuth } from "../../contexts/AuthContext"
+import { isFullAdmin } from "../../lib/adminPermissions"
 import { chatGet, chatPost, chatDay } from "../../lib/supportChat"
 import { ChatBubble, ChatComposer } from "../../components/SupportChatParts"
 
@@ -21,6 +22,7 @@ export default function SupportChat() {
   const [messages, setMessages] = useState([])
   const [details, setDetails] = useState(null)
   const [showDetails, setShowDetails] = useState(false)
+  const [replyTo, setReplyTo] = useState(null)
   const bottomRef = useRef(null)
   const lastRef = useRef(0)
   const selectedId = selected?.userId
@@ -52,11 +54,11 @@ export default function SupportChat() {
       const incoming = result.messages || []
       if (incoming.length === 0) return
       setMessages((current) => {
+        const byId = new Map(incoming.map((item) => [item.id, item]))
         const known = new Set(current.map((item) => item.id))
-        const fresh = incoming.filter((item) => !known.has(item.id))
-        return fresh.length ? [...current, ...fresh] : current
+        return [...current.map((item) => byId.get(item.id) || item), ...incoming.filter((item) => !known.has(item.id))]
       })
-      lastRef.current = Math.max(lastRef.current, ...incoming.map((item) => item.createdAt))
+      lastRef.current = Math.max(lastRef.current, ...incoming.map((item) => item.updatedAt || item.createdAt))
     } catch (error) {
       console.error("Support chat thread failed:", error)
     }
@@ -66,6 +68,7 @@ export default function SupportChat() {
     setMessages([])
     setDetails(null)
     setShowDetails(false)
+    setReplyTo(null)
     lastRef.current = 0
     if (!selectedId) return undefined
     refreshThread()
@@ -87,10 +90,34 @@ export default function SupportChat() {
     }
   }
 
-  const send = async (text, attachments) => {
-    await chatPost({ action: "admin-send", userId: selectedId, text, attachments })
+  const send = async (text, attachments, replyId) => {
+    await chatPost({ action: "admin-send", userId: selectedId, text, attachments, replyTo: replyId })
+    setReplyTo(null)
     await refreshThread()
     loadList()
+  }
+
+  const react = async (message, emoji) => {
+    setMessages((current) => current.map((item) => (item.id === message.id ? { ...item, reactions: { ...item.reactions, admin: emoji } } : item)))
+    try {
+      await chatPost({ action: "react", userId: selectedId, messageId: message.id, emoji })
+    } catch {
+      refreshThread()
+    }
+  }
+
+  const replyName = (sender) => (sender === "user" ? selected?.name || "Student" : "Support")
+
+  const deleteChat = async () => {
+    if (!isFullAdmin(userProfile) || !selected) return
+    if (!window.confirm(`Delete the whole conversation with ${selected.name || selected.email}? This cannot be undone.`)) return
+    try {
+      await chatPost({ action: "delete-chat", userId: selected.userId })
+      setSelected(null)
+      setChats((current) => current.filter((chat) => chat.userId !== selected.userId))
+    } catch (error) {
+      window.alert(error.message)
+    }
   }
 
   const term = search.trim().toLowerCase()
@@ -142,6 +169,7 @@ export default function SupportChat() {
                 <p className="font-semibold truncate">{selected.name || selected.email || "Student"}</p>
                 <p className="text-xs text-muted-foreground truncate">{selected.email}</p>
               </div>
+              {isFullAdmin(userProfile) && <button type="button" onClick={deleteChat} className="flex items-center gap-1.5 rounded-lg border border-red-500/30 px-3 py-1.5 text-xs font-medium text-red-500 hover:bg-red-500/10"><Trash2 className="h-4 w-4" /> Delete chat</button>}
               <button type="button" onClick={openDetails} className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"><Info className="h-4 w-4" /> Details</button>
             </div>
 
@@ -183,7 +211,7 @@ export default function SupportChat() {
                 return (
                   <div key={message.id} className="space-y-2">
                     {showDay && <p className="text-center text-[11px] text-muted-foreground">{day}</p>}
-                    <ChatBubble message={message} mine={message.sender === "admin"} label={message.sender === "admin" ? `${message.adminName || "Admin"}${message.signed ? "" : " (main account)"}` : ""} />
+                    <ChatBubble message={message} mine={message.sender === "admin"} mySide="admin" onReact={react} onReply={setReplyTo} replyName={replyName} label={message.sender === "admin" ? `${message.adminName || "Admin"}${message.signed ? "" : " (main account)"}` : ""} />
                   </div>
                 )
               })}
@@ -193,7 +221,7 @@ export default function SupportChat() {
             <p className="px-3 py-1 text-[11px] text-muted-foreground border-t border-border">
               {signedReply ? <>Student will see: <b>Easy Education থেকে {myName} বলছি।</b> above your reply.</> : "Replies from this account show without a name."}
             </p>
-            <ChatComposer onSend={send} placeholder="Write a reply…" />
+            <ChatComposer onSend={send} replyTo={replyTo} replyName={replyName} onCancelReply={() => setReplyTo(null)} placeholder="Write a reply…" />
           </>
         )}
       </section>

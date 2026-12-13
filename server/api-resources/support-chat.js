@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
-import { requireAuthenticatedUser, profileHasAdminPage } from './utils/firebase-admin.js'
+import { requireAuthenticatedUser, profileHasAdminPage, isFullAdminProfile } from './utils/firebase-admin.js'
 
 // Student <-> admin support chat (Messenger style). Stored server-side because the Firestore
 // rules cannot be changed from here; the browser polls this endpoint every few seconds.
@@ -8,6 +8,7 @@ import { requireAuthenticatedUser, profileHasAdminPage } from './utils/firebase-
 const MAIN_ACCOUNT_EMAIL = 'easyeducation556644@gmail.com'
 const MAX_TEXT = 2000
 const MAX_ATTACHMENTS = 4
+const EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
 const RATE_WINDOW_MS = 10 * 60 * 1000
 const RATE_LIMIT = 40
 
@@ -30,7 +31,10 @@ async function publicMessage(doc, forStudent) {
     // The student sees "Easy Education থেকে <name> বলছি।" above staff replies, except for the main account.
     adminName: data.sender === 'admin' && (!forStudent || data.signed) ? data.adminName || '' : '',
     signed: data.signed === true,
+    reactions: { user: data.reactions?.user || '', admin: data.reactions?.admin || '' },
+    replyTo: data.replyTo || null,
     createdAt: data.createdAt?.toMillis?.() || Date.now(),
+    updatedAt: data.updatedAt?.toMillis?.() || data.createdAt?.toMillis?.() || Date.now(),
   }
 }
 
@@ -57,7 +61,7 @@ async function listMessages(db, studentUid, since, forStudent) {
   const col = db.collection('supportChats').doc(studentUid).collection('messages')
   let docs
   if (since > 0) {
-    docs = (await col.where('createdAt', '>', Timestamp.fromMillis(since)).orderBy('createdAt', 'asc').limit(100).get()).docs
+    docs = (await col.where('updatedAt', '>', Timestamp.fromMillis(since)).orderBy('updatedAt', 'asc').limit(100).get()).docs
   } else {
     docs = (await col.orderBy('createdAt', 'desc').limit(60).get()).docs.reverse()
   }
@@ -90,7 +94,22 @@ async function userDetails(db, studentUid) {
   }
 }
 
-async function writeMessage(db, { studentUid, studentProfile, sender, text, attachments, adminName, signed, adminId }) {
+// Builds the small quoted preview stored with a reply.
+async function buildReplyTo(db, studentUid, replyId) {
+  const id = clean(replyId, 200)
+  if (!id) return null
+  const original = await db.collection('supportChats').doc(studentUid).collection('messages').doc(id).get()
+  if (!original.exists) return null
+  const data = original.data()
+  return {
+    id,
+    sender: data.sender,
+    text: clean(data.text, 120),
+    hasImage: Array.isArray(data.attachments) && data.attachments.some((item) => item.type === 'image'),
+  }
+}
+
+async function writeMessage(db, { studentUid, studentProfile, sender, text, attachments, adminName, signed, adminId, replyTo }) {
   const chatRef = db.collection('supportChats').doc(studentUid)
   const messageRef = chatRef.collection('messages').doc()
   const preview = summaryText(text, attachments)
@@ -109,7 +128,10 @@ async function writeMessage(db, { studentUid, studentProfile, sender, text, atta
       text,
       attachments,
       ...(sender === 'admin' ? { adminName, signed, adminId } : {}),
+      ...(replyTo ? { replyTo } : {}),
+      reactions: {},
       createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     })
     tx.set(chatRef, {
       userId: studentUid,
@@ -209,6 +231,7 @@ export default async function supportChatHandler(req, res) {
         sender: 'user',
         text,
         attachments,
+        replyTo: await buildReplyTo(db, uid, body.replyTo),
       })
       return res.status(200).json({ success: true, id })
     }
@@ -233,8 +256,30 @@ export default async function supportChatHandler(req, res) {
         adminName,
         signed: email !== MAIN_ACCOUNT_EMAIL,
         adminId: uid,
+        replyTo: await buildReplyTo(db, studentUid, body.replyTo),
       })
       return res.status(200).json({ success: true, id })
+    }
+
+    if (action === 'react') {
+      const chatUid = isStaff && body.userId ? clean(body.userId, 128) : uid
+      const side = isStaff && body.userId ? 'admin' : 'user'
+      const messageId = clean(body.messageId, 200)
+      const emoji = body.emoji ? clean(body.emoji, 8) : ''
+      if (!messageId) throw fail(400, 'Missing message')
+      if (emoji && !EMOJIS.includes(emoji)) throw fail(400, 'Unsupported reaction')
+      const ref = db.collection('supportChats').doc(chatUid).collection('messages').doc(messageId)
+      if (!(await ref.get()).exists) throw fail(404, 'Message not found')
+      await ref.update({ [`reactions.${side}`]: emoji || FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() })
+      return res.status(200).json({ success: true })
+    }
+
+    if (action === 'delete-chat') {
+      if (!isFullAdminProfile(userProfile)) throw fail(403, 'Only Full Admins can delete chats')
+      const studentUid = clean(body.userId, 128)
+      if (!studentUid) throw fail(400, 'Missing user')
+      await db.recursiveDelete(db.collection('supportChats').doc(studentUid))
+      return res.status(200).json({ success: true })
     }
 
     throw fail(400, 'Unknown action')

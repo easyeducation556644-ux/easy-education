@@ -19,18 +19,22 @@ export default function SupportChatWidget({ nativeApp = false }) {
   const [messages, setMessages] = useState([])
   const [unread, setUnread] = useState(0)
   const [loaded, setLoaded] = useState(false)
+  const [replyTo, setReplyTo] = useState(null)
   const bottomRef = useRef(null)
   const lastRef = useRef(0)
   const uid = currentUser?.uid
 
+  // New messages are added; messages that changed (a reaction) replace the old copy.
   const merge = useCallback((incoming) => {
     if (incoming.length === 0) return
     setMessages((current) => {
+      const byId = new Map(incoming.map((item) => [item.id, item]))
       const known = new Set(current.map((item) => item.id))
+      const updated = current.map((item) => byId.get(item.id) || item)
       const fresh = incoming.filter((item) => !known.has(item.id))
-      return fresh.length ? [...current, ...fresh] : current
+      return [...updated, ...fresh]
     })
-    lastRef.current = Math.max(lastRef.current, ...incoming.map((item) => item.createdAt))
+    lastRef.current = Math.max(lastRef.current, ...incoming.map((item) => item.updatedAt || item.createdAt))
   }, [])
 
   const refresh = useCallback(async () => {
@@ -87,24 +91,46 @@ export default function SupportChatWidget({ nativeApp = false }) {
 
   if (!SHOW_ON.some((pattern) => pattern.test(pathname))) return null
 
-  const send = async (text, attachments) => {
-    await chatPost({ action: "send", text, attachments })
+  const send = async (text, attachments, replyId) => {
+    await chatPost({ action: "send", text, attachments, replyTo: replyId })
+    setReplyTo(null)
     await refresh()
   }
+
+  const react = async (message, emoji) => {
+    // Show it straight away, then tell the server.
+    setMessages((current) => current.map((item) => (item.id === message.id ? { ...item, reactions: { ...item.reactions, user: emoji } } : item)))
+    try {
+      await chatPost({ action: "react", messageId: message.id, emoji })
+    } catch {
+      refresh()
+    }
+  }
+
+  const replyName = (sender) => (sender === "user" ? "You" : "Easy Education")
 
   let lastDay = ""
   return (
     <>
       {!open && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className={`fixed right-4 sm:right-6 z-40 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl hover:scale-105 transition flex items-center justify-center ${nativeApp ? "bottom-24" : "bottom-5 sm:bottom-6"}`}
-          aria-label="Support chat"
-        >
-          <MessageCircle className="h-6 w-6" />
-          {unread > 0 && <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center">{unread > 9 ? "9+" : unread}</span>}
-        </button>
+        <div className={`fixed right-4 sm:right-6 z-40 flex flex-col items-end gap-2 ${nativeApp ? "bottom-24" : "bottom-5 sm:bottom-6"}`}>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="relative max-w-[220px] rounded-2xl rounded-br-sm border border-border bg-card px-3 py-2 text-xs font-medium text-foreground shadow-lg hover:bg-muted transition"
+          >
+            যেকোনো সমস্যায় আমাকে মেসেজ করো
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="relative h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl hover:scale-105 transition flex items-center justify-center"
+            aria-label="Support chat"
+          >
+            <MessageCircle className="h-6 w-6" />
+            {unread > 0 && <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center">{unread > 9 ? "9+" : unread}</span>}
+          </button>
+        </div>
       )}
 
       {open && (
@@ -140,6 +166,10 @@ export default function SupportChatWidget({ nativeApp = false }) {
                       <ChatBubble
                         message={message}
                         mine={message.sender === "user"}
+                        mySide="user"
+                        onReact={react}
+                        onReply={setReplyTo}
+                        replyName={replyName}
                         signature={message.sender === "admin" && message.adminName ? `Easy Education থেকে ${message.adminName} বলছি।` : ""}
                       />
                     </div>
@@ -148,7 +178,7 @@ export default function SupportChatWidget({ nativeApp = false }) {
                 {!loaded && messages.length === 0 && <p className="text-center text-xs text-muted-foreground py-2">Loading…</p>}
                 <div ref={bottomRef} />
               </div>
-              <ChatComposer onSend={send} placeholder="মেসেজ লিখুন…" />
+              <ChatComposer onSend={send} replyTo={replyTo} replyName={replyName} onCancelReply={() => setReplyTo(null)} placeholder="মেসেজ লিখুন…" />
             </>
           )}
         </div>
