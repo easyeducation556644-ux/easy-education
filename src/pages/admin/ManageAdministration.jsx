@@ -25,6 +25,7 @@ import {
   ADMIN_PERMISSION_KEYS,
   ALL_COURSES,
   USER_ADMIN_ACTIONS,
+  CONTENT_ADMIN_ACTIONS,
   USER_ADMIN_ACTION_KEYS,
   STAFF_ROLES,
   getEffectiveAdminPages,
@@ -68,6 +69,7 @@ export default function ManageAdministration() {
   const [selectedPages, setSelectedPages] = useState([])
   const [courseIdsByPage, setCourseIdsByPage] = useState({})
   const [userActions, setUserActions] = useState([])
+  const [contentActions, setContentActions] = useState([])
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -182,6 +184,7 @@ export default function ManageAdministration() {
     setSelectedPages(role === "moderator" ? pages : [])
     setCourseIdsByPage(scopes)
     setUserActions(Array.isArray(user.adminAccess?.userActions) ? user.adminAccess.userActions : [])
+    setContentActions(Array.isArray(user.adminAccess?.contentActions) ? user.adminAccess.contentActions : [])
     setCourseSearchQuery("")
   }
 
@@ -316,6 +319,7 @@ export default function ManageAdministration() {
             pages,
             courseIdsByPage: cleanScopes,
             userActions: pages.includes(ADMIN_PERMISSION_KEYS.USERS) ? [...new Set(userActions)] : [],
+            contentActions: pages.includes(ADMIN_PERMISSION_KEYS.CLASSES) ? [...new Set(contentActions)] : [],
             // Kept for old clients until every deployed admin build understands v2.
             classPdfCourseIds,
             examCourseIds,
@@ -460,6 +464,28 @@ export default function ManageAdministration() {
                             onToggle={(courseId) => toggleCourse(pageDefinition.id, courseId)}
                             onToggleAll={() => toggleAllCourses(pageDefinition.id)}
                           />
+                        )}
+
+                        {enabled && pageDefinition.hasContentActions && (
+                          <div className="mt-4 border-t border-border pt-4">
+                            <p className="text-sm font-semibold mb-2">Classes page actions</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              {CONTENT_ADMIN_ACTIONS.map((action) => (
+                                <label key={action.id} className="flex items-start gap-2 p-3 rounded-lg border border-border cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={contentActions.includes(action.id)}
+                                    onChange={() => setContentActions((current) => current.includes(action.id) ? current.filter((id) => id !== action.id) : [...current, action.id])}
+                                    className="mt-1 w-4 h-4"
+                                  />
+                                  <span>
+                                    <span className="text-sm font-medium">{action.label}</span>
+                                    <span className="block text-xs text-muted-foreground">{action.description}</span>
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
                         )}
 
                         {enabled && pageDefinition.hasUserActions && (

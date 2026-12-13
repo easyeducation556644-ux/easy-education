@@ -126,6 +126,7 @@ export const ADMIN_PAGE_CATALOG = [
     path: "/admin/classes",
     description: "Manage classes and resources in selected courses.",
     courseScoped: true,
+    hasContentActions: true,
   },
   {
     id: ADMIN_PERMISSION_KEYS.CLASS_COMMENTS,
@@ -233,6 +234,24 @@ export const hasAdminPermission = (userProfile, permission) => {
   const resolved = permissionForLegacyAlias(permission)
   if (resolved === ADMIN_PERMISSION_KEYS.ADMINISTRATION) return false
   return getEffectiveAdminPages(userProfile).has(resolved)
+}
+
+// Extra things a limited admin may do inside the Classes & PDF page.
+export const CONTENT_ADMIN_ACTION_KEYS = { DELETE_CLASSES: "deleteClasses" }
+
+export const CONTENT_ADMIN_ACTIONS = [
+  {
+    id: CONTENT_ADMIN_ACTION_KEYS.DELETE_CLASSES,
+    label: "Remove classes",
+    description: "Delete classes. Removed classes go to the Recycle Bin in Settings, where a Full Admin can restore them.",
+  },
+]
+
+export const hasContentAdminAction = (userProfile, action) => {
+  if (isFullAdmin(userProfile)) return true
+  if (!hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.CLASSES)) return false
+  const actions = userProfile?.adminAccess?.contentActions
+  return Array.isArray(actions) && actions.includes(action)
 }
 
 export const hasUserAdminAction = (userProfile, action) => {

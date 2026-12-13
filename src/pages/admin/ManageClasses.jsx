@@ -6,7 +6,6 @@ import { Plus, X, Wrench, Archive, Folder, FolderPlus, ChevronRight, ChevronLeft
 import {
   addDoc,
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -16,7 +15,7 @@ import {
   updateDoc,
   where,
 } from "../../lib/cacheV2Firestore"
-import { db } from "../../lib/firebase"
+import { db, auth } from "../../lib/firebase"
 import { uploadImageToImgBB } from "../../lib/imgbb"
 import { useExam } from "../../contexts/ExamContext"
 import ConfirmDialog from "../../components/ConfirmDialog"
@@ -27,6 +26,8 @@ import {
   ADMIN_PERMISSION_KEYS,
   getAllowedCourseIds,
   hasAdminPermission,
+  hasContentAdminAction,
+  CONTENT_ADMIN_ACTION_KEYS,
   isFullAdmin,
 } from "../../lib/adminPermissions"
 import {
@@ -105,6 +106,7 @@ const arrayValue = (value) => Array.isArray(value) ? value : value ? [value] : [
 
 export default function ManageClasses() {
   const { userProfile } = useAuth()
+  const canRemoveClasses = hasContentAdminAction(userProfile, CONTENT_ADMIN_ACTION_KEYS.DELETE_CLASSES)
   const { getExamsByCourse, copyExamQuestions } = useExam()
   const [courses, setCourses] = useState([])
   const [classes, setClasses] = useState([])
@@ -442,14 +444,22 @@ export default function ManageClasses() {
     setConfirmDialog({
       isOpen: true,
       title: "Delete Class",
-      message: "Are you sure you want to delete this class? This action cannot be undone.",
+      message: "Remove this class? It moves to the Recycle Bin in Settings, where a Full Admin can restore it.",
       variant: "danger",
       confirmText: "Delete",
       onConfirm: async () => {
         try {
-          await deleteDoc(doc(db, "classes", classId))
+          // Goes through the server so the class lands in the Recycle Bin (Settings) instead of vanishing.
+          const token = await auth.currentUser?.getIdToken()
+          const response = await fetch("/api/version?resource=recycle-bin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ action: "delete-class", classId }),
+          })
+          const result = await response.json().catch(() => ({}))
+          if (!response.ok) throw new Error(result.error || "Failed to delete class")
           await fetchClasses()
-          toast({ title: "Success", description: "Class deleted successfully" })
+          toast({ title: "Removed", description: "Class moved to the Recycle Bin (Settings)." })
         } catch (error) {
           toast({ variant: "error", title: "Error", description: error.message || "Failed to delete class" })
         }
@@ -1056,7 +1066,7 @@ export default function ManageClasses() {
                       <td className="p-3 text-xs text-muted-foreground">{arrayValue(item.chapter).join(", ") || "N/A"}</td>
                       <td className="p-3 text-xs">{Array.isArray(item.resourceLinks) && item.resourceLinks.length ? item.resourceLinks.length : "—"}</td>
                       <td className="p-3 text-xs">{item.order ?? 0}</td>
-                      <td className="p-3"><div className="flex justify-end gap-2"><button onClick={() => handleOpenModal(item)} className="px-3 py-1.5 text-xs bg-primary/10 text-primary rounded-lg">Edit</button><button onClick={() => handleDelete(item.id)} className="px-3 py-1.5 text-xs bg-red-500/10 text-red-500 rounded-lg">Delete</button></div></td>
+                      <td className="p-3"><div className="flex justify-end gap-2"><button onClick={() => handleOpenModal(item)} className="px-3 py-1.5 text-xs bg-primary/10 text-primary rounded-lg">Edit</button>{canRemoveClasses && <button onClick={() => handleDelete(item.id)} className="px-3 py-1.5 text-xs bg-red-500/10 text-red-500 rounded-lg">Delete</button>}</div></td>
                     </tr>
                   ))}
                   {folderClasses.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">{showArchivedClasses ? "No archived classes." : currentFolder ? "This folder has no classes yet. Use \"Add class here\" or \"From other course\"." : "No classes here."}</td></tr>}
