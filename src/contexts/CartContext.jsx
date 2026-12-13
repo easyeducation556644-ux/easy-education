@@ -19,7 +19,9 @@ export function CartProvider({ children }) {
     const stored = localStorage.getItem("cart")
     if (stored) {
       try {
-        setCartItems(JSON.parse(stored))
+        // The cart holds one course at a time; keep only the latest if an old cart has several.
+        const saved = JSON.parse(stored)
+        setCartItems(Array.isArray(saved) ? saved.slice(-1) : [])
       } catch (error) {
         console.error("Error loading cart:", error)
       }
@@ -33,10 +35,11 @@ export function CartProvider({ children }) {
 
   const addToCart = (course) => {
     const exists = cartItems.find((item) => item.id === course.id)
-    if (exists) {
+    if (exists && cartItems.length === 1) {
       return false
     }
-    setCartItems([...cartItems, course])
+    // One course per order: choosing another course replaces the one in the cart.
+    setCartItems([course])
     return true
   }
 
@@ -45,10 +48,7 @@ export function CartProvider({ children }) {
   }
 
   const setCartItem = (course) => {
-    setCartItems((currentItems) => [
-      ...currentItems.filter((item) => item.id !== course.id),
-      course,
-    ])
+    setCartItems([course])
   }
 
   const clearCart = () => {
