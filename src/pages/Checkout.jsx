@@ -469,9 +469,9 @@ export default function Checkout() {
                 </h2>
 
                 <div className="mb-6 p-4 bg-primary/10 border border-primary/20 rounded-lg">
-                  <h3 className="font-semibold text-sm lg:text-base mb-2">Secure Payment with Ekmivo</h3>
+                  <h3 className="font-semibold text-sm lg:text-base mb-2">Secure Online Payment</h3>
                   <p className="text-xs sm:text-sm text-muted-foreground">
-                    You will be redirected to Ekmivo's secure payment page where you can pay using:
+                    You will be redirected to our secure payment page where you can pay using:
                   </p>
                   <ul className="mt-2 space-y-1 text-xs sm:text-sm text-muted-foreground">
                     <li>• bKash, Nagad, Rocket</li>
@@ -542,7 +542,7 @@ export default function Checkout() {
                   </button>
 
                   <p className="text-xs text-center text-muted-foreground">
-                    By proceeding, you agree to our terms and conditions. Your payment is secured by Ekmivo.
+                    By proceeding, you agree to our terms and conditions. Your payment is processed securely.
                   </p>
                 </div>
               </div>

@@ -24,7 +24,7 @@ export default function PaymentCancel() {
         <div className="space-y-3">
           <button
             onClick={() => {
-              if (sessionStorage.getItem('ekmivo-pending-order') === params.get('order_id')) {
+              if (sessionStorage.getItem('ekmivo-pending-order') === (params.get('order_id') || '').slice(0, 64)) {
                 sessionStorage.removeItem('ekmivo-payment-attempt')
                 sessionStorage.removeItem('ekmivo-pending-order')
               }

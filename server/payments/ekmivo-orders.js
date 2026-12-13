@@ -5,7 +5,7 @@ import {processPaymentAndEnrollUser} from '../../api/utils/process-payment.js';
 import {publishEnrollmentSync} from '../../api/_sync-event.js';
 import {ekmivoRequest,httpsOrigin,minorUnits,paymentError,assertCompleted,uuidPattern} from './ekmivo-contract.js';
 
-async function pricedCart(db,metadata,user){
+export async function pricedCart(db,metadata,user){
  if(metadata?.product==='jahaji')return pricedJahajiCart(db,metadata,user);
  const requested=metadata?.courses;if(!Array.isArray(requested)||!requested.length||requested.length>50)throw paymentError('Select between 1 and 50 courses.');
  const ids=requested.map(c=>c.id);if(ids.some(id=>typeof id!=='string'||!id||id.includes('/'))||new Set(ids).size!==ids.length)throw paymentError('Invalid course selection.');
@@ -60,11 +60,15 @@ export async function confirmOrder(db,orderId,userId){
  if(userId&&order.userId!==userId)throw paymentError('This order belongs to another account.',403);
  if(!order.invoiceId)throw paymentError('Payment creation is not confirmed.',409);
  const payment=await ekmivoRequest('/v1/payment/verify',{invoice_id:order.invoiceId});assertCompleted(payment,order);
+ return fulfilOrder(db,ref,order,'Ekmivo');
+}
+// Shared by every gateway: marks the order fulfilled and enrolls the student exactly once.
+export async function fulfilOrder(db,ref,order,label){
  if(order.kind==='jahaji')return jahajiPaymentResult(order,await fulfillJahajiOrder(db,ref));
  const lease=randomUUID();const done=await db.runTransaction(async tx=>{const current=(await tx.get(ref)).data();if(current.status==='fulfilled')return true;if(current.fulfilLeaseUntil>Date.now())throw paymentError('Enrollment is in progress. Retry shortly.',503);tx.update(ref,{fulfilLease:lease,fulfilLeaseUntil:Date.now()+120000});return false;});
  let result={success:true,alreadyProcessed:true};
  if(!done){try{
-  result=await processPaymentAndEnrollUser({...order,transactionId:order.invoiceId,invoiceId:order.invoiceId,trxId:order.invoiceId,paymentMethod:'Ekmivo',paymentGateway:'Ekmivo',finalAmount:order.amountMinor/100});
+  result=await processPaymentAndEnrollUser({...order,transactionId:order.invoiceId,invoiceId:order.invoiceId,trxId:order.invoiceId,paymentMethod:label,paymentGateway:label,finalAmount:order.amountMinor/100});
   if(!result.success)throw paymentError('Enrollment could not be completed. Retry shortly.',503);
   await ref.update({status:'fulfilled',fulfilledAt:Date.now(),fulfilLeaseUntil:0});
   try{await publishEnrollmentSync({db,userId:order.userId,transactionId:order.invoiceId,enrolledCourseIds:result.enrollmentDetails?.enrolledCourses||order.courses.map(c=>c.id)});}catch{console.error('Enrollment cache sync pending');}

@@ -12,7 +12,8 @@ import {
 } from './utils/firebase-admin.js';
 import { publishEnrollmentSync } from './_sync-event.js';
 
-import {confirmForUser,validateFreeOrder} from '../server/payments/ekmivo-orders.js';
+import {validateFreeOrder} from '../server/payments/ekmivo-orders.js';
+import {confirmPaymentForUser} from '../server/payments/nagorikpay-orders.js';
 
 async function syncEnrollmentCache(userId, transactionId, result) {
   if (!result?.success) return;
@@ -151,7 +152,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    return res.status(200).json(await confirmForUser(req));
+    return res.status(200).json(await confirmPaymentForUser(req));
   } catch (error) {
     return res.status(error.statusCode || 500).json({success:false,verified:false,error:error.statusCode ? error.message : 'Payment verification is unavailable. Retry.'});
   }

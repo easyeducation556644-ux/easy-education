@@ -12,7 +12,9 @@ export default function CheckoutComplete() {
  const {currentUser}=useAuth(),{clearCart}=useCart(),location=useLocation(),navigate=useNavigate();
  const [isProcessing,setIsProcessing]=useState(true),[confirmed,setConfirmed]=useState(false),[message,setMessage]=useState(''),[courses,setCourses]=useState([]),[retry,setRetry]=useState(0);
  const [subscription,setSubscription]=useState(null);
- const orderId=new URLSearchParams(location.search).get('order_id');
+ // The gateway may append its own values (transactionId...) to the return link, so read both defensively.
+ const orderId=(location.search.match(/order_id=([a-f0-9]{64})/)||[])[1]||null;
+ const transactionId=(location.search.match(/transactionId=([A-Za-z0-9_-]{4,64})/)||[])[1]||null;
  const free=location.state?.isFreeEnrollment===true;
  useEffect(()=>{
   if(free){setConfirmed(true);setIsProcessing(false);setCourses(location.state?.courses||[]);return;}
@@ -22,7 +24,7 @@ export default function CheckoutComplete() {
    setIsProcessing(true);setConfirmed(false);setMessage('');setSubscription(null);setCourses([]);
    try{
     if(!orderId)throw Error('No order reference was returned. Open Payment history or contact support.');
-    const response=await fetch('/api/process-enrollment',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${await currentUser.getIdToken()}`},body:JSON.stringify({order_id:orderId,userId:currentUser.uid})});
+    const response=await fetch('/api/process-enrollment',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${await currentUser.getIdToken()}`},body:JSON.stringify({order_id:orderId,userId:currentUser.uid,transaction_id:transactionId})});
     const data=await response.json();if(!response.ok||!data.success||!data.verified)throw Error(data.error||'Payment is not confirmed yet.');
     if(cancelled)return;
     if(data.payment?.metadata?.jahaji){
