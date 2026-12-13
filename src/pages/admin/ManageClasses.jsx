@@ -16,6 +16,7 @@ import {
   where,
 } from "../../lib/cacheV2Firestore"
 import { db, auth } from "../../lib/firebase"
+import { syncChangedDocument } from "../../lib/cacheV2Firestore"
 import { uploadImageToImgBB } from "../../lib/imgbb"
 import { useExam } from "../../contexts/ExamContext"
 import ConfirmDialog from "../../components/ConfirmDialog"
@@ -458,6 +459,7 @@ export default function ManageClasses() {
           })
           const result = await response.json().catch(() => ({}))
           if (!response.ok) throw new Error(result.error || "Failed to delete class")
+          await syncChangedDocument("classes", classId).catch(() => null)
           await fetchClasses()
           toast({ title: "Removed", description: "Class moved to the Recycle Bin (Settings)." })
         } catch (error) {
@@ -806,6 +808,7 @@ export default function ManageClasses() {
           })
           const result = await response.json().catch(() => ({}))
           if (!response.ok) throw new Error(result.error || "Failed to remove classes")
+          await Promise.all(ids.map((id) => syncChangedDocument("classes", id).catch(() => null)))
           setSelectedClassIds([])
           await fetchClasses()
           toast({ title: "Removed", description: `${result.removed ?? ids.length} class(es) moved to the Recycle Bin.` })

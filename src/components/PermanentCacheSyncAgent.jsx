@@ -14,6 +14,7 @@ import {
 const PUBLIC_SEQ_KEY = "ee_content_sync_seq_v2"
 const USER_SEQ_PREFIX = "ee_user_sync_seq_v2:"
 const ACTIVE_USER_KEY = "ee_cache_v2_active_user"
+const PHANTOM_CLEANUP_KEY = "ee_phantom_class_cleanup_v1"
 const CACHE_EVENT = "easy-education-cache-updated"
 
 function readSeq(key) {
@@ -118,6 +119,18 @@ export default function PermanentCacheSyncAgent() {
 
   useEffect(() => {
     navigator.storage?.persist?.().catch(() => false)
+
+    // One-time clean-up: classes deleted on the server without a targeted sync event (Telegram bot
+    // imports, bulk removals) could stay visible in this browser. Re-reading the class lists once
+    // from the server removes those leftovers.
+    try {
+      if (localStorage.getItem(PHANTOM_CLEANUP_KEY) !== "1") {
+        invalidateCacheV2Collections(["classes"], "phantom-class-cleanup")
+        localStorage.setItem(PHANTOM_CLEANUP_KEY, "1")
+      }
+    } catch (_) {
+      // Ignore storage failures.
+    }
 
     const syncRef = doc(db, "settings", "contentSync")
     const unsubscribe = onSnapshot(syncRef, (snapshot) => {

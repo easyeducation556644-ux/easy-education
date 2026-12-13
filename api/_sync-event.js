@@ -171,6 +171,30 @@ export async function publishEnrollmentSync({ db, userId, transactionId, enrolle
   })
 }
 
+// Tells every browser that these public documents changed or were deleted (one feed write).
+export async function publishPublicSyncEvents({ db, collection, docIds, action }) {
+  if (!db || !PUBLIC_COLLECTIONS.has(collection)) return { added: 0 }
+  const ids = [...new Set((docIds || []).map((id) => String(id || "").trim()).filter((id) => ID_PATTERN.test(id)))]
+  if (ids.length === 0) return { added: 0 }
+  const nonce = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  const events = ids.map((docId, index) => ({
+    eventId: serverEventId(collection, docId, `${nonce}-${index}`),
+    collection,
+    docId,
+    action: action === "deleted" ? "deleted" : "changed",
+    scope: "public",
+  }))
+  const ref = db.collection("settings").doc("contentSync")
+  let added = 0
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref)
+    const result = appendManyToFeed(snapshot.exists ? snapshot.data() : null, events)
+    added = result.added
+    if (added > 0) transaction.set(ref, { type: "content-sync", ...result.feed }, { merge: true })
+  })
+  return { added }
+}
+
 async function resolveUserId({ db, event, callerUid, isAdmin }) {
   if (!isAdmin) return callerUid
   if (event.requestedUserId) return event.requestedUserId

@@ -1,4 +1,5 @@
 import { FieldValue } from 'firebase-admin/firestore'
+import { publishPublicSyncEvents } from '../../api/_sync-event.js'
 import { requireAuthenticatedUser, profileHasAdminPage, isFullAdminProfile } from './utils/firebase-admin.js'
 
 // Deleted classes are moved here instead of being erased, so an admin can bring them back.
@@ -79,6 +80,7 @@ export default async function recycleBinHandler(req, res) {
       })
       batch.delete(classRef)
       await batch.commit()
+      await publishPublicSyncEvents({ db, collection: 'classes', docIds: [classId], action: 'deleted' }).catch(() => null)
       return res.status(200).json({ success: true })
     }
 
@@ -114,6 +116,7 @@ export default async function recycleBinHandler(req, res) {
         })
         await batch.commit()
       }
+      await publishPublicSyncEvents({ db, collection: 'classes', docIds: found.map((item) => item.id), action: 'deleted' }).catch(() => null)
       return res.status(200).json({ success: true, removed: found.length })
     }
 
@@ -138,6 +141,7 @@ export default async function recycleBinHandler(req, res) {
       batch.set(classRef, entry.data)
       batch.delete(binRef)
       await batch.commit()
+      await publishPublicSyncEvents({ db, collection: 'classes', docIds: [entry.refId], action: 'changed' }).catch(() => null)
       return res.status(200).json({ success: true })
     }
 

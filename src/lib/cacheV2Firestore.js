@@ -262,8 +262,29 @@ async function primeDocFromServer(ref) {
   return snapshot
 }
 
+// The local query cache scans every cached document of a collection. A document that was deleted
+// on the server (by an admin on another device, the Telegram bot, a server API) and never got a
+// precise "deleted" sync event would otherwise stay visible in this browser forever. After a full
+// server read, ask the server about every cached match it did not return: a missing document is
+// written to the cache as deleted, so the local query stops showing it.
+async function dropStaleCachedDocs(ref, serverSnapshot) {
+  try {
+    if (ref?.path && !ref?._query) return
+    if (ref?._query?.limit != null) return
+    const cached = await tracked.getDocsFromCache(ref)
+    const serverIds = new Set(serverSnapshot.docs.map((item) => item.id))
+    const stale = cached.docs.filter((item) => !serverIds.has(item.id)).slice(0, 150)
+    for (const item of stale) {
+      await tracked.getDocFromServer(item.ref).catch(() => null)
+    }
+  } catch (_) {
+    // Cleaning is best effort; the page already has the server's answer.
+  }
+}
+
 async function primeQueryFromServer(ref) {
   const snapshot = await tracked.getDocsFromServer(ref)
+  await dropStaleCachedDocs(ref, snapshot)
   markCached(ref, "query")
   return snapshot
 }
