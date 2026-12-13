@@ -2,8 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { ShoppingCart, Trash2, Users, Check, Clock, Tag, FileText, Video } from "lucide-react"
-import { useCart } from "../contexts/CartContext"
+import { Users, Check, Clock, Tag, FileText, Video } from "lucide-react"
 import { useAuth } from "../contexts/AuthContext"
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore"
 import { db } from "../lib/firebase"
@@ -13,20 +12,13 @@ import { getCourseCategories } from "../lib/courseCategories"
 import { courseContentPath } from "../lib/classFolders"
 
 export default function CourseCard({ course, onAddToCart, showProgress = false, showResources = false, showMinimal = false }) {
-  const { addToCart, removeFromCart, cartItems, openCart } = useCart()
   const { currentUser, canOpenAnyCourse, hasEveryCourse } = useAuth()
   const navigate = useNavigate()
   const [isPurchased, setIsPurchased] = useState(false)
-  const [isInCart, setIsInCart] = useState(false)
   const [loading, setLoading] = useState(true)
   const [progress, setProgress] = useState(0)
   const [hasPendingPayment, setHasPendingPayment] = useState(false)
   const [resourceStats, setResourceStats] = useState({ classCount: 0, resourceCount: 0 })
-
-  // Check cart status whenever cart or course ID changes
-  useEffect(() => {
-    checkIfInCart()
-  }, [cartItems, course.id])
 
   // Check purchase status whenever user or course ID changes
   useEffect(() => {
@@ -145,11 +137,6 @@ export default function CourseCard({ course, onAddToCart, showProgress = false, 
     }
   }
 
-  const checkIfInCart = () => {
-    const inCart = cartItems.some((item) => item.id === course.id)
-    setIsInCart(inCart)
-  }
-
   const fetchResourceStats = async () => {
     try {
       const classesQuery = query(collection(db, "classes"), where("courseId", "==", course.id))
@@ -169,27 +156,6 @@ export default function CourseCard({ course, onAddToCart, showProgress = false, 
       console.error("Error fetching resource stats:", error)
       setResourceStats({ classCount: 0, resourceCount: 0 })
     }
-  }
-
-  const handleAddToCart = (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    const success = addToCart(course)
-    if (success) {
-      openCart()
-    } else {
-      toast({
-        variant: "warning",
-        title: "Already in Cart",
-        description: "This course is already in your cart!",
-      })
-    }
-  }
-
-  const handleRemoveFromCart = (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    removeFromCart(course.id)
   }
 
   const truncateDescription = (text, maxLength = 120) => {
@@ -330,14 +296,6 @@ export default function CourseCard({ course, onAddToCart, showProgress = false, 
                 >
                   <Clock className="w-4 h-4" />
                   Request Pending
-                </button>
-              ) : isInCart ? (
-                <button
-                  onClick={handleRemoveFromCart}
-                  className="w-full px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-700 dark:text-red-400 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm font-medium"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Remove from Cart
                 </button>
               ) : !course.price || course.price === 0 || course.price === "0" || course.price === null ? (
                 <button 
