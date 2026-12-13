@@ -82,6 +82,41 @@ export default async function recycleBinHandler(req, res) {
       return res.status(200).json({ success: true })
     }
 
+    if (action === 'delete-classes') {
+      // Bulk removal is for Full Admins only.
+      if (!isFullAdminProfile(userProfile)) return res.status(403).json({ error: 'Only Full Admins can remove many classes at once' })
+      const classIds = [...new Set((Array.isArray(body.classIds) ? body.classIds : []).map((value) => clean(value, 200)).filter(Boolean))].slice(0, 150)
+      if (classIds.length === 0) return res.status(400).json({ error: 'No classes selected' })
+      const snapshots = await db.getAll(...classIds.map((id) => db.collection('classes').doc(id)))
+      const found = snapshots.filter((item) => item.exists)
+      const courseIds = [...new Set(found.map((item) => item.data().courseId).filter(Boolean))]
+      const courseDocs = courseIds.length ? await db.getAll(...courseIds.map((id) => db.collection('courses').doc(id))) : []
+      const courseTitles = new Map(courseDocs.map((item) => [item.id, item.exists ? clean(item.data().title, 200) : '']))
+      const deletedByName = clean(userProfile?.name || userProfile?.displayName, 120)
+      const deletedByEmail = clean(userProfile?.email || decodedToken.email, 200)
+      for (let start = 0; start < found.length; start += 200) {
+        const batch = db.batch()
+        found.slice(start, start + 200).forEach((item) => {
+          const data = item.data()
+          batch.set(db.collection('recycleBin').doc(), {
+            type: 'class',
+            refId: item.id,
+            data,
+            title: clean(data.title, 200),
+            courseId: data.courseId || '',
+            courseTitle: courseTitles.get(data.courseId) || '',
+            deletedBy: decodedToken.uid,
+            deletedByName,
+            deletedByEmail,
+            deletedAt: FieldValue.serverTimestamp(),
+          })
+          batch.delete(item.ref)
+        })
+        await batch.commit()
+      }
+      return res.status(200).json({ success: true, removed: found.length })
+    }
+
     // Everything below is for people who can open Settings.
     if (!profileHasAdminPage(userProfile, 'settings')) return res.status(403).json({ error: 'Not allowed' })
     const id = clean(body.id, 200)

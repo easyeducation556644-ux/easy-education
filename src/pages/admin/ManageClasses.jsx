@@ -786,6 +786,36 @@ export default function ManageClasses() {
     setSelectedClassIds((current) => current.includes(classId) ? current.filter((id) => id !== classId) : [...current, classId])
   }
 
+  // Bulk remove is for Full Admins only; the server enforces it too.
+  const handleRemoveSelected = () => {
+    if (!isFullAdmin(userProfile) || !selectedClassIds.length) return
+    const ids = [...selectedClassIds]
+    setConfirmDialog({
+      isOpen: true,
+      title: "Remove selected classes",
+      message: `Remove ${ids.length} selected class(es)? They move to the Recycle Bin in Settings, where they can be restored.`,
+      variant: "danger",
+      confirmText: `Remove ${ids.length}`,
+      onConfirm: async () => {
+        try {
+          const token = await auth.currentUser?.getIdToken()
+          const response = await fetch("/api/version?resource=recycle-bin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ action: "delete-classes", classIds: ids }),
+          })
+          const result = await response.json().catch(() => ({}))
+          if (!response.ok) throw new Error(result.error || "Failed to remove classes")
+          setSelectedClassIds([])
+          await fetchClasses()
+          toast({ title: "Removed", description: `${result.removed ?? ids.length} class(es) moved to the Recycle Bin.` })
+        } catch (error) {
+          toast({ variant: "error", title: "Error", description: error.message || "Failed to remove classes" })
+        }
+      },
+    })
+  }
+
   const handleMoveSelected = async () => {
     if (!selectedClassIds.length) return
     setMoving(true)
@@ -1049,6 +1079,7 @@ export default function ManageClasses() {
                 {allFolderOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
               </select>
               <button onClick={handleMoveSelected} disabled={moving || moveTargetFolderId === currentFolderId} className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg disabled:opacity-50">{moving ? "Moving..." : "Move"}</button>
+              {isFullAdmin(userProfile) && <button onClick={handleRemoveSelected} className="px-3 py-1.5 bg-red-500/10 text-red-500 rounded-lg">Remove selected</button>}
               <button onClick={() => setSelectedClassIds([])} className="px-3 py-1.5 bg-muted rounded-lg">Clear</button>
             </div>
           )}
