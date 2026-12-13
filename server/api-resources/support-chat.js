@@ -1,63 +1,24 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
-import { randomBytes } from 'node:crypto'
-import { getAdminServices, requireAuthenticatedUser, profileHasAdminPage } from './utils/firebase-admin.js'
+import { requireAuthenticatedUser, profileHasAdminPage } from './utils/firebase-admin.js'
 
 // Student <-> admin support chat (Messenger style). Stored server-side because the Firestore
 // rules cannot be changed from here; the browser polls this endpoint every few seconds.
 //   supportChats/{studentUid}                 conversation summary (+ unread counters)
 //   supportChats/{studentUid}/messages/{id}   the messages
 const MAIN_ACCOUNT_EMAIL = 'easyeducation556644@gmail.com'
-const BUCKET = process.env.FIREBASE_STORAGE_BUCKET || 'easy-education-real.firebasestorage.app'
 const MAX_TEXT = 2000
 const MAX_ATTACHMENTS = 4
-const MAX_VIDEO_BYTES = 60 * 1024 * 1024
-const VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-m4v': 'm4v' }
 const RATE_WINDOW_MS = 10 * 60 * 1000
 const RATE_LIMIT = 40
 
 const clean = (value, max) => String(value ?? '').replace(/\u0000/g, '').trim().slice(0, max)
 const fail = (status, message) => Object.assign(new Error(message), { statusCode: status })
 
-// firebase-admin/storage is loaded only when a video is involved, so a storage problem can never break the other API routes.
-function makeBucketLoader(app) {
-  let cached
-  return async () => {
-    if (!cached) {
-      const { getStorage } = await import('firebase-admin/storage')
-      cached = getStorage(app).bucket(BUCKET)
-    }
-    return cached
-  }
-}
-
-let corsReady = false
-async function ensureBucketCors(bucket) {
-  if (corsReady) return
-  try {
-    await bucket.setCorsConfiguration([{ origin: ['*'], method: ['PUT', 'GET', 'HEAD'], responseHeader: ['Content-Type'], maxAgeSeconds: 3600 }])
-  } catch (error) {
-    console.warn('Could not set bucket CORS:', error?.message)
-  }
-  corsReady = true
-}
-
-async function signedRead(getBucket, path) {
-  const bucket = await getBucket()
-  const [url] = await bucket.file(path).getSignedUrl({ version: 'v4', action: 'read', expires: Date.now() + 6 * 60 * 60 * 1000 })
-  return url
-}
-
-async function publicMessage(getBucket, doc, forStudent) {
+async function publicMessage(doc, forStudent) {
   const data = doc.data()
   const attachments = []
   for (const item of Array.isArray(data.attachments) ? data.attachments : []) {
-    if (item.type === 'video' && item.path) {
-      try {
-        attachments.push({ type: 'video', name: item.name || 'video', url: await signedRead(getBucket, item.path) })
-      } catch {
-        attachments.push({ type: 'video', name: item.name || 'video', url: '' })
-      }
-    } else if (item.url) {
+    if (item.type === 'image' && item.url) {
       attachments.push({ type: 'image', name: item.name || 'image', url: item.url })
     }
   }
@@ -73,7 +34,7 @@ async function publicMessage(getBucket, doc, forStudent) {
   }
 }
 
-function validAttachments(raw, ownerUid) {
+function validAttachments(raw) {
   const list = Array.isArray(raw) ? raw.slice(0, MAX_ATTACHMENTS) : []
   const result = []
   for (const item of list) {
@@ -81,10 +42,6 @@ function validAttachments(raw, ownerUid) {
       const url = clean(item.url, 600)
       if (!/^https:\/\/[^\s]+$/.test(url)) throw fail(400, 'Invalid image')
       result.push({ type: 'image', url, name: clean(item.name, 120) })
-    } else if (item?.type === 'video') {
-      const path = clean(item.path, 300)
-      if (!path.startsWith(`support-chat/${ownerUid}/`) || path.includes('..')) throw fail(400, 'Invalid video')
-      result.push({ type: 'video', path, name: clean(item.name, 120) })
     }
   }
   return result
@@ -92,12 +49,11 @@ function validAttachments(raw, ownerUid) {
 
 function summaryText(text, attachments) {
   if (text) return text.slice(0, 120)
-  if (attachments.some((item) => item.type === 'video')) return '🎥 Video'
   if (attachments.length) return '📷 Photo'
   return ''
 }
 
-async function listMessages(db, getBucket, studentUid, since, forStudent) {
+async function listMessages(db, studentUid, since, forStudent) {
   const col = db.collection('supportChats').doc(studentUid).collection('messages')
   let docs
   if (since > 0) {
@@ -105,7 +61,7 @@ async function listMessages(db, getBucket, studentUid, since, forStudent) {
   } else {
     docs = (await col.orderBy('createdAt', 'desc').limit(60).get()).docs.reverse()
   }
-  return Promise.all(docs.map((doc) => publicMessage(getBucket, doc, forStudent)))
+  return Promise.all(docs.map((doc) => publicMessage(doc, forStudent)))
 }
 
 async function userDetails(db, studentUid) {
@@ -175,8 +131,7 @@ async function writeMessage(db, { studentUid, studentProfile, sender, text, atta
 export default async function supportChatHandler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   try {
-    const { decodedToken, userProfile, db, app } = await requireAuthenticatedUser(req)
-    const getBucket = makeBucketLoader(app || getAdminServices().app)
+    const { decodedToken, userProfile, db } = await requireAuthenticatedUser(req)
     const uid = decodedToken.uid
     const isStaff = profileHasAdminPage(userProfile, 'supportChat')
 
@@ -213,7 +168,7 @@ export default async function supportChatHandler(req, res) {
         if (query.admin === 'user') return res.status(200).json(await userDetails(db, studentUid))
         if (query.admin === 'thread') {
           const [messages, chat] = await Promise.all([
-            listMessages(db, getBucket, studentUid, since, false),
+            listMessages(db, studentUid, since, false),
             db.collection('supportChats').doc(studentUid).get(),
           ])
           if (chat.exists && (chat.data().unreadForAdmin || 0) > 0) {
@@ -230,7 +185,7 @@ export default async function supportChatHandler(req, res) {
         const chat = await chatRef.get()
         return res.status(200).json({ unread: chat.exists ? chat.data().unreadForUser || 0 : 0 })
       }
-      const messages = await listMessages(db, getBucket, uid, since, true)
+      const messages = await listMessages(db, uid, since, true)
       const chat = await chatRef.get()
       if (chat.exists && (chat.data().unreadForUser || 0) > 0) await chatRef.set({ unreadForUser: 0 }, { merge: true })
       return res.status(200).json({ messages })
@@ -244,28 +199,9 @@ export default async function supportChatHandler(req, res) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})
     const action = clean(body.action, 30)
 
-    if (action === 'upload-url') {
-      const ownerUid = isStaff && body.userId ? clean(body.userId, 128) : uid
-      const contentType = clean(body.contentType, 60)
-      const size = Number(body.size) || 0
-      const extension = VIDEO_TYPES[contentType]
-      if (!extension) throw fail(400, 'Only MP4, WebM or MOV videos are supported')
-      if (size <= 0 || size > MAX_VIDEO_BYTES) throw fail(400, 'Video must be 60 MB or smaller')
-      const path = `support-chat/${ownerUid}/${Date.now()}-${randomBytes(5).toString('hex')}.${extension}`
-      const bucket = await getBucket()
-      await ensureBucketCors(bucket)
-      const [uploadUrl] = await bucket.file(path).getSignedUrl({
-        version: 'v4',
-        action: 'write',
-        expires: Date.now() + 15 * 60 * 1000,
-        contentType,
-      })
-      return res.status(200).json({ uploadUrl, path })
-    }
-
     if (action === 'send') {
       const text = clean(body.text, MAX_TEXT)
-      const attachments = validAttachments(body.attachments, uid)
+      const attachments = validAttachments(body.attachments)
       if (!text && attachments.length === 0) throw fail(400, 'Write a message first')
       const id = await writeMessage(db, {
         studentUid: uid,
@@ -282,7 +218,7 @@ export default async function supportChatHandler(req, res) {
       const studentUid = clean(body.userId, 128)
       if (!studentUid) throw fail(400, 'Missing user')
       const text = clean(body.text, MAX_TEXT)
-      const attachments = validAttachments(body.attachments, studentUid)
+      const attachments = validAttachments(body.attachments)
       if (!text && attachments.length === 0) throw fail(400, 'Write a message first')
       const student = await db.collection('users').doc(studentUid).get()
       if (!student.exists) throw fail(404, 'User not found')

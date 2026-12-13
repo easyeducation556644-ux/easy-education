@@ -193,7 +193,7 @@ export default function SupportChat() {
             <p className="px-3 py-1 text-[11px] text-muted-foreground border-t border-border">
               {signedReply ? <>Student will see: <b>Easy Education থেকে {myName} বলছি।</b> above your reply.</> : "Replies from this account show without a name."}
             </p>
-            <ChatComposer onSend={send} ownerId={selectedId} placeholder="Write a reply…" />
+            <ChatComposer onSend={send} placeholder="Write a reply…" />
           </>
         )}
       </section>

@@ -2,7 +2,6 @@ import { auth } from "./firebase"
 import { uploadImageToImgBB } from "./imgbb"
 
 const BASE = "/api/version?resource=support-chat"
-export const MAX_VIDEO_MB = 60
 
 async function authHeaders() {
   const token = await auth.currentUser?.getIdToken()
@@ -43,27 +42,13 @@ async function shrinkImage(file) {
   return blob ? new File([blob], `${file.name.replace(/\.[^.]+$/, "") || "photo"}.jpg`, { type: "image/jpeg" }) : file
 }
 
-// Returns an attachment ready to be sent with a message. `ownerId` is the student's uid (admins upload into it).
-export async function uploadAttachment(file, { ownerId, onProgress } = {}) {
+// Returns an image attachment ready to be sent with a message.
+export async function uploadAttachment(file) {
   if (file.type.startsWith("image/")) {
     const url = await uploadImageToImgBB(await shrinkImage(file))
     return { type: "image", url, name: file.name }
   }
-  if (file.type.startsWith("video/")) {
-    if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`Video must be ${MAX_VIDEO_MB} MB or smaller`)
-    const { uploadUrl, path } = await chatPost({ action: "upload-url", contentType: file.type, size: file.size, userId: ownerId })
-    await new Promise((resolve, reject) => {
-      const request = new XMLHttpRequest()
-      request.open("PUT", uploadUrl)
-      request.setRequestHeader("Content-Type", file.type)
-      request.upload.onprogress = (event) => event.lengthComputable && onProgress?.(Math.round((event.loaded / event.total) * 100))
-      request.onload = () => (request.status >= 200 && request.status < 300 ? resolve() : reject(new Error("Video upload failed")))
-      request.onerror = () => reject(new Error("Video upload failed. Check your connection."))
-      request.send(file)
-    })
-    return { type: "video", path, name: file.name }
-  }
-  throw new Error("Only photos and videos can be sent")
+  throw new Error("Only photos can be sent")
 }
 
 export const chatTime = (ms) =>

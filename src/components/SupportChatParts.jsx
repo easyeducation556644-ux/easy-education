@@ -18,11 +18,7 @@ export function ChatBubble({ message, mine, signature, label }) {
         {message.attachments.map((item, index) =>
           item.type === "image" ? (
             <img key={index} src={item.url} alt="" onClick={() => setLightbox(images.indexOf(item.url))} className="mb-1 max-h-56 w-full rounded-lg object-cover cursor-pointer" />
-          ) : item.url ? (
-            <video key={index} src={item.url} controls preload="metadata" className="mb-1 max-h-60 w-full rounded-lg bg-black" />
-          ) : (
-            <p key={index} className="text-xs opacity-70 mb-1">Video unavailable</p>
-          ),
+          ) : null,
         )}
         {message.text && <p className="whitespace-pre-wrap break-words">{message.text}</p>}
         <p className={`mt-1 text-[10px] ${mine ? "text-primary-foreground/70" : "text-muted-foreground"} text-right`}>{chatTime(message.createdAt)}</p>
@@ -32,12 +28,11 @@ export function ChatBubble({ message, mine, signature, label }) {
   )
 }
 
-// Text box + photo/video picker. onSend(text, attachments) must return a promise.
-export function ChatComposer({ onSend, ownerId, placeholder = "Type a message…" }) {
+// Text box + photo picker. onSend(text, attachments) must return a promise.
+export function ChatComposer({ onSend, placeholder = "Type a message…" }) {
   const [text, setText] = useState("")
   const [pending, setPending] = useState([])
   const [uploading, setUploading] = useState(false)
-  const [progress, setProgress] = useState(0)
   const [sending, setSending] = useState(false)
   const fileRef = useRef(null)
 
@@ -48,9 +43,8 @@ export function ChatComposer({ onSend, ownerId, placeholder = "Type a message…
     setUploading(true)
     try {
       for (const file of files) {
-        setProgress(0)
-        const attachment = await uploadAttachment(file, { ownerId, onProgress: setProgress })
-        setPending((current) => [...current, { ...attachment, preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : "" }])
+        const attachment = await uploadAttachment(file)
+        setPending((current) => [...current, { ...attachment, preview: URL.createObjectURL(file) }])
       }
     } catch (error) {
       toast({ variant: "error", title: "Could not attach", description: error.message })
@@ -79,20 +73,20 @@ export function ChatComposer({ onSend, ownerId, placeholder = "Type a message…
         <div className="flex gap-2 mb-2 overflow-x-auto">
           {pending.map((item, index) => (
             <div key={index} className="relative h-16 w-16 flex-shrink-0 rounded-lg bg-muted overflow-hidden flex items-center justify-center text-[10px] text-muted-foreground">
-              {item.preview ? <img src={item.preview} alt="" className="h-full w-full object-cover" /> : "🎥 Video"}
+              <img src={item.preview} alt="" className="h-full w-full object-cover" />
               <button type="button" onClick={() => setPending((current) => current.filter((_, i) => i !== index))} className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-0.5 text-white"><X className="h-3 w-3" /></button>
             </div>
           ))}
           {uploading && (
             <div className="h-16 w-16 flex-shrink-0 rounded-lg bg-muted flex flex-col items-center justify-center text-[10px] text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />{progress > 0 && progress < 100 ? `${progress}%` : ""}
+              <Loader2 className="h-4 w-4 animate-spin" />
             </div>
           )}
         </div>
       )}
       <div className="flex items-end gap-2">
-        <input ref={fileRef} type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple className="hidden" onChange={pick} />
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || pending.length >= 4} className="p-2 rounded-full hover:bg-muted text-primary disabled:opacity-40" aria-label="Attach photo or video"><ImageIcon className="h-5 w-5" /></button>
+        <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={pick} />
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || pending.length >= 4} className="p-2 rounded-full hover:bg-muted text-primary disabled:opacity-40" aria-label="Attach photo"><ImageIcon className="h-5 w-5" /></button>
         <textarea
           value={text}
           onChange={(event) => setText(event.target.value)}

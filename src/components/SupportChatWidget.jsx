@@ -148,7 +148,7 @@ export default function SupportChatWidget({ nativeApp = false }) {
                 {!loaded && messages.length === 0 && <p className="text-center text-xs text-muted-foreground py-2">Loading…</p>}
                 <div ref={bottomRef} />
               </div>
-              <ChatComposer onSend={send} ownerId={uid} placeholder="মেসেজ লিখুন…" />
+              <ChatComposer onSend={send} placeholder="মেসেজ লিখুন…" />
             </>
           )}
         </div>
