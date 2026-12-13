@@ -12,11 +12,11 @@ import {
   setDoc,
   query,
   serverTimestamp,
+  syncChangedDocument,
   updateDoc,
   where,
 } from "../../lib/cacheV2Firestore"
 import { db, auth } from "../../lib/firebase"
-import { syncChangedDocument } from "../../lib/cacheV2Firestore"
 import { uploadImageToImgBB } from "../../lib/imgbb"
 import { useExam } from "../../contexts/ExamContext"
 import ConfirmDialog from "../../components/ConfirmDialog"
