@@ -22,6 +22,7 @@ import channelRouterHandler from '../server/bot/channel-router.js'
 import courseEnrollmentCountHandler from '../server/api-resources/course-enrollment-count.js'
 import sitemapHandler from '../server/api-resources/sitemap.js'
 import problemBoxHandler from '../server/api-resources/problem-box.js'
+import supportChatHandler from '../server/api-resources/support-chat.js'
 import recycleBinHandler from '../server/api-resources/recycle-bin.js'
 import telegramOrderTestHandler from '../server/api-resources/telegram-order-test.js'
 
@@ -56,6 +57,7 @@ export default async function versionHandler(req, res) {
   if (resource === 'restore-content') return restoreContentHandler(req, res)
   if (resource === 'course-enrollment-count') return courseEnrollmentCountHandler(req, res)
   if (resource === 'problem-box') return problemBoxHandler(req, res)
+  if (resource === 'support-chat') return supportChatHandler(req, res)
   if (resource === 'recycle-bin') return recycleBinHandler(req, res)
   if (resource === 'telegram-order-test') return telegramOrderTestHandler(req, res)
   if (resource === 'sitemap') return sitemapHandler(req, res)

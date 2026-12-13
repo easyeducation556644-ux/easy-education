@@ -17,6 +17,7 @@ import { ExamProvider } from "./contexts/ExamContext"
 import { Toaster } from "./components/ui/toaster"
 import Header from "./components/Header"
 import Footer from "./components/Footer"
+import SupportChatWidget from "./components/SupportChatWidget"
 import CartDrawer from "./components/CartDrawer"
 import ProtectedRoute from "./components/ProtectedRoute"
 import PermanentCacheSyncAgent from "./components/PermanentCacheSyncAgent"
@@ -747,6 +748,7 @@ function App() {
               </main>
 
               <CartDrawer />
+              <SupportChatWidget nativeApp={nativeApp} />
               {!nativeApp && <PWAInstallPrompt />}
               <UpdateNotification />
               <Toaster />

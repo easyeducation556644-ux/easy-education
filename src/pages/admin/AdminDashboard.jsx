@@ -21,6 +21,7 @@ import {
   Bell,
   FolderTree,
   MessageSquare,
+  MessageCircle,
   ShieldCheck,
   ShieldAlert,
   DatabaseBackup,
@@ -34,7 +35,7 @@ import {
 } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { collection, query, where, onSnapshot } from "firebase/firestore"
-import { db } from "../../lib/firebase"
+import { db, auth } from "../../lib/firebase"
 import AdminOverview from "./AdminOverview"
 import ReadUsage from "./ReadUsage"
 import ManageUsers from "./ManageUsers"
@@ -59,6 +60,7 @@ import ViewExamSubmissions from "./ViewExamSubmissions"
 import ViewExamResults from "./ViewExamResults"
 import ManageTelegramSubmissions from "./ManageTelegramSubmissions"
 import Notifications from "./Notifications"
+import SupportChat from "./SupportChat"
 import ClassComments from "./ClassComments"
 import ManageAdministration from "./ManageAdministration"
 import ManageSecurityEvents from "./ManageSecurityEvents"
@@ -78,6 +80,7 @@ const ICON_BY_PERMISSION = {
   [ADMIN_PERMISSION_KEYS.ADMINISTRATION]: ShieldCheck,
   [ADMIN_PERMISSION_KEYS.SECURITY_EVENTS]: ShieldAlert,
   [ADMIN_PERMISSION_KEYS.NOTIFICATIONS]: Bell,
+  [ADMIN_PERMISSION_KEYS.SUPPORT_CHAT]: MessageCircle,
   [ADMIN_PERMISSION_KEYS.USERS]: Users,
   [ADMIN_PERMISSION_KEYS.CATEGORIES]: Grid,
   [ADMIN_PERMISSION_KEYS.COURSES]: BookOpen,
@@ -116,8 +119,10 @@ export default function AdminDashboard() {
   const fullAdmin = isFullAdmin(userProfile)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [chatUnread, setChatUnread] = useState(0)
 
   const canReadNotifications = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.NOTIFICATIONS)
+  const canReadSupportChat = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.SUPPORT_CHAT)
   const canManageClasses = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.CLASSES)
   const canManageCourses = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.COURSES)
   const canManageSettings = hasAdminPermission(userProfile, ADMIN_PERMISSION_KEYS.SETTINGS)
@@ -130,6 +135,33 @@ export default function AdminDashboard() {
     const notificationsQuery = query(collection(db, "notifications"), where("isRead", "==", false))
     return onSnapshot(notificationsQuery, (snapshot) => setUnreadCount(snapshot.size))
   }, [canReadNotifications])
+
+  // Support chat has no live listener (server-side storage), so the sidebar badge polls.
+  useEffect(() => {
+    if (!canReadSupportChat) {
+      setChatUnread(0)
+      return undefined
+    }
+    let stopped = false
+    const check = async () => {
+      if (document.hidden) return
+      try {
+        const token = await auth.currentUser?.getIdToken()
+        const response = await fetch("/api/version?resource=support-chat&admin=unread", { headers: { Authorization: `Bearer ${token}` } })
+        if (!response.ok) return
+        const result = await response.json()
+        if (!stopped) setChatUnread(result.unread || 0)
+      } catch {
+        // Keep the last badge value.
+      }
+    }
+    check()
+    const timer = setInterval(check, 15000)
+    return () => {
+      stopped = true
+      clearInterval(timer)
+    }
+  }, [canReadSupportChat])
 
   const navItems = [
     ...ADMIN_PAGE_CATALOG.map((page) => ({
@@ -199,7 +231,7 @@ export default function AdminDashboard() {
   // CQ Submissions, Teachers and Rankings are hidden from the menu (their pages still exist).
   const K = ADMIN_PERMISSION_KEYS
   const MAIN_ORDER = [
-    K.OVERVIEW, K.ADMINISTRATION, K.NOTIFICATIONS, K.USERS, K.CATEGORIES, K.COURSES,
+    K.OVERVIEW, K.ADMINISTRATION, K.NOTIFICATIONS, K.SUPPORT_CHAT, K.USERS, K.CATEGORIES, K.COURSES,
     "__folder-presets", K.CLASSES, K.CLASS_COMMENTS, K.EXAMS, K.COUPONS, K.PAYMENTS, K.TELEGRAM,
     K.SETTINGS, "__tutorial-videos", "__footer", "__restore-content",
   ]
@@ -260,6 +292,7 @@ export default function AdminDashboard() {
         <Icon className={mobile ? "w-5 h-5 flex-shrink-0" : "w-4 h-4 flex-shrink-0"} />
         <span className={mobile ? "font-medium" : ""}>{item.name}</span>
         {item.id === ADMIN_PERMISSION_KEYS.NOTIFICATIONS && <NotificationBadge count={unreadCount} />}
+        {item.id === ADMIN_PERMISSION_KEYS.SUPPORT_CHAT && <NotificationBadge count={chatUnread} />}
       </Link>
     )
   }
@@ -299,6 +332,7 @@ export default function AdminDashboard() {
               <Route path="administration" element={<AdminRoute fullOnly><ManageAdministration /></AdminRoute>} />
               <Route path="security-events" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.SECURITY_EVENTS}><ManageSecurityEvents /></AdminRoute>} />
               <Route path="notifications" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.NOTIFICATIONS}><Notifications /></AdminRoute>} />
+              <Route path="support-chat" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.SUPPORT_CHAT}><SupportChat /></AdminRoute>} />
               <Route path="users" element={<AdminRoute permission={ADMIN_PERMISSION_KEYS.USERS}><ManageUsers /></AdminRoute>} />
               <Route path="udvash" element={<AdminRoute fullOnly><ManageUdvash /></AdminRoute>} />
               <Route path="trials" element={<AdminRoute fullOnly><ManageTrials /></AdminRoute>} />
